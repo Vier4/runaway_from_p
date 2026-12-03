@@ -190,6 +190,8 @@ html{overscroll-behavior:none}canvas{touch-action:none}
 .touch #pause h2,.touch #endScreen h2{font-size:34px}.touch #endText{font-size:15px;margin:8px auto}.touch #endStats{font-size:13px;margin-bottom:6px}
 .touch #macView{zoom:.62}.touch #mac input{font-size:26px!important}.touch #panelUI .dev{zoom:.8}
 .touch #objectives .o.done{display:none}.touch .ap{zoom:.8}.touch .a-card h2{font-size:36px}
+.washing #subtitle{bottom:12px!important}.washing #toast{top:8%}
+.washing #cross,.washing #bottom,.washing #joy,.washing #touchUI button:not(#tPause){display:none!important}
 .touch .ind{top:-110px;transform-origin:14px 110px}
 @media (orientation:portrait){.touch{--up:64px}#tUp{right:calc(var(--sr) + 20px);bottom:calc(var(--up) + 182px)}#tDown{right:calc(var(--sr) + 78px);bottom:calc(var(--up) + 162px)}#tLand{right:calc(var(--sr) + 134px);bottom:calc(var(--up) + 140px)}.touch #toast{top:32%}.touch #bottom{bottom:22px}.touch #objectives{max-width:150px}.touch #status{right:calc(var(--sr) + 48px)}.touch .pstat{width:128px}.touch #subtitle{bottom:318px;max-width:86vw}.touch #adminTag{left:var(--sl);top:auto;bottom:236px}.touch #macView{zoom:.5}}
 </style>
@@ -2149,7 +2151,26 @@ function loadVoices() {
   voiceDad = vs.find(v => /yuri|юрий|dmitri|дмитрий|pavel|павел|male/i.test(v.name) && !/female/i.test(v.name)) || voiceMom;
   voiceKid = voiceMom; // детям — мягкий голос с небольшим повышением
 }
-if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+const synth = 'speechSynthesis' in window ? window.speechSynthesis : null;
+if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; try { synth.cancel(); synth.resume(); } catch (e) { } }
+// Телефон разрешает говорить только после касания: первое же касание «включает» голоса
+let speechOpen = !isTouch, speechNow = null, speechTimer = 0, speechWatch = 0, speechFails = 0;
+function unlockSpeech() {
+  if (speechOpen || !synth || synth.speaking) return; loadVoices(); const u = speechNow = new SpeechSynthesisUtterance('а'); u.lang = 'ru-RU'; u.volume = .01; u.rate = 2; u.onstart = u.onend = () => { speechOpen = true; };
+  try { if (synth.pending) synth.cancel(); synth.resume(); synth.speak(u); } catch (e) { }
+}
+if (isTouch) for (const ev of ['click', 'touchend']) addEventListener(ev, unlockSpeech, true);
+function sayNow(u, retry) {
+  speechNow = u; let started = false; u.addEventListener('start', () => { started = speechOpen = true; speechFails = 0; });
+  try { synth.resume(); synth.speak(u); } catch (e) { speechDone = true; return; }
+  clearTimeout(speechWatch); if (!isTouch) return;
+  speechWatch = setTimeout(() => { // не заговорил — пробуем ещё раз обычным голосом телефона
+    if (started || speechNow !== u || game.state === 'paused') return; speechDone = true;
+    if (retry) { const v = new SpeechSynthesisUtterance(u.text); v.lang = 'ru-RU'; v.pitch = u.pitch; v.rate = u.rate; v.volume = u.volume; speechDone = false; v.onend = v.onerror = () => { speechDone = true; }; synth.cancel(); speechTimer = setTimeout(() => sayNow(v, false), 90); }
+    else if (++speechFails === 3) toast('Телефон не даёт голосам говорить. Открой игру в Safari или Chrome', 5);
+  }, 1800);
+}
+function hushSpeech() { if (!synth) return; clearTimeout(speechTimer); clearTimeout(speechWatch); if (isTouch) synth.cancel(); else synth.pause(); speechDone = true; } // на телефоне пауза речи ломает голоса насовсем
 let subT = 0, speechDone = true, speechId = 0;
 const WHO = {
   mom: { n: 'Мама', c: '#ff9fd0', p: 1.25, g: 'f' }, dad: { n: 'Папа', c: '#9fd4ff', p: .85, g: 'm' },
@@ -2162,9 +2183,10 @@ function subtitle(who, text, dur = 3.2) {
 }
 function speak(who, text, vol = 1, dur) {
   subtitle(who, text, dur || 3.2); speechDone = true;
-  if (AU.muted || !('speechSynthesis' in window) || !(voiceMom || voiceDad)) return;
+  if (!voiceMom) loadVoices();
+  if (AU.muted || !synth || (!isTouch && !voiceMom)) return;
   try {
-    speechSynthesis.cancel(); const w = WHO[who] || { p: 1.12, g: 'k' }, id = ++speechId;
+    const busy = synth.speaking || synth.pending; clearTimeout(speechTimer); if (busy || !isTouch) synth.cancel(); const w = WHO[who] || { p: 1.12, g: 'k' }, id = ++speechId;
     const u = new SpeechSynthesisUtterance(text.replace(/[*«»]/g, '')); u.lang = 'ru-RU';
     let v = w.g === 'm' ? voiceDad : (w.g === 'k' ? voiceKid : voiceMom), pitch = w.g === 'm' && voiceDad === voiceMom ? .6 : w.p, rate = w.r || 1.0;
     const parent = who === 'mom' || who === 'dad';
@@ -2172,7 +2194,7 @@ function speak(who, text, vol = 1, dur) {
     else if (VOICE_MODE === 'big') { if (parent) { pitch = .12; rate = .68; } else if (who === 'bron') { pitch = 1.55; rate = 1.12; } }
     if (v) u.voice = v; u.pitch = pitch; u.rate = rate; u.volume = clamp(vol * PCS.vol, .05, 1);
     speechDone = false; u.onend = u.onerror = () => { if (id === speechId) speechDone = true; };
-    speechSynthesis.speak(u);
+    if (isTouch && busy) speechTimer = setTimeout(() => sayNow(u, true), 90); else sayNow(u, true); // сразу после cancel телефон глотает фразу
   } catch (e) { speechDone = true; }
 }
 
@@ -2440,6 +2462,7 @@ class Parent {
     }
   }
   hear(x, z, r, kind) {
+    if (game.chore) return;
     if (this.state === 'chase' || this.state === 'caughtPose' || (game.state !== 'playing' && game.state !== 'pc' && game.state !== 'panel')) return;
     if (blind()) return; // в практике родители на шум не идут
     const d = Math.hypot(x - this.x, z - this.z); const walls = !segClear(this.x, this.z, x, z, 0, true);
@@ -2560,6 +2583,7 @@ dad.seat = { sx: 15.8, sz: 6.85, x: 15.8, z: 5.95 }; dad.sit = 1; dad.sitTarget 
 /* ============================ МЯЧИКИ ============================ */
 const balls = [], ballGeo = new THREE.SphereGeometry(.06, 16, 12);
 function throwBall() {
+  if (game.chore) return useIt();
   if (player.level !== 0) { toast('В подвале тесно — мячик не бросишь'); return; }
   if (game.balls <= 0 || game.hidden) { if (game.balls <= 0 && !game.hints.noballs) { game.hints.noballs = 1; toast('Нет мячиков. В детской есть ящик с игрушками!'); } return; }
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
@@ -2608,6 +2632,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => { keysDown[e.code] = false; });
 addEventListener('mousemove', e => {
   if (document.pointerLockElement !== canvas || game.state !== 'playing') return;
+  if (game.chore && game.chore.wash) return scrub(e.movementX, e.movementY);
   const k = .0022;
   if (game.hidden) { game.hideYaw = clamp(game.hideYaw - e.movementX * k, -1.1, 1.1); game.hidePitch = clamp(game.hidePitch - e.movementY * k, -.7, .6); }
   else { player.yaw -= e.movementX * k; player.pitch = clamp(player.pitch - e.movementY * k, -1.45, 1.45); }
@@ -2698,6 +2723,7 @@ function renderInv() {
   $('invBar').innerHTML = items.filter(i => i[2]).map(([ic, name, on, tag, n]) => `<div class="slot ${on ? 'on' : ''}" title="${name}"><span class="ic">${ic}</span>${tag && on ? `<span class="tag">${tag}</span>` : ''}${n ? `<b>${n}</b>` : ''}<i>${name}</i></div>`).join('');
 }
 function updateObjectives() {
+  if (game.chore) { $('objectives').innerHTML = choreText(); return; }
   const o = [[inv.backpack, '🎒 Возьми рюкзак (в твоей комнате)'], [inv.sneakers, '🥾 Найди зимние ботинки (у входной двери)'], [inv.keys, '🔑 Найди ключи от двери (где-то в доме)'], [frontDoorOpen > 0 || frontDoorOpening, '🚪 Открой входную дверь'], [false, '🛷 Беги к калитке — там ждут Макар и Егор']];
   $('objectives').innerHTML = '<h3>ЗАДАНИЯ</h3>' + o.map(([d, t]) => `<div class="o ${d ? 'done' : ''}">${d ? '✅' : '⬜'} ${t}</div>`).join('') +
     `<div class="o">🍬 Конфеты: ${game.candies}/${candyTotal}</div>` + (PCS.note ? `<div class="o">📝 Пароль от компа: <b>BRONISLAV2018</b></div>` : '') + (inv.panelKey ? `<div class="o">🔑 Ключ от панели (панель — в подвале)</div>` : '') + (panelState.doorOpen ? `<div class="o" style="color:#7dff8a">🚪 Задняя дверь на кухне открыта!</div>` : '') + (game.alarm > 0 ? `<div class="tip" style="color:#ff8a7a">⚠️ Родители ищут тебя! (${Math.ceil(game.alarm)})</div>` : `<div class="tip">💡 ${TIPS[tipI]}</div>`);
@@ -2758,6 +2784,7 @@ function updatePlayer(dt) {
   const acc = Math.min(1, dt * 11); player.vx = lerp(player.vx, dx * spd * boost, acc); player.vz = lerp(player.vz, dz * spd * boost, acc);
   const p = { x: player.x, z: player.z }, steps = Math.max(1, Math.ceil(Math.hypot(player.vx, player.vz) * dt / .12)); // маленькими шагами, чтобы на турбо не пролететь сквозь стену
   for (let i = 0; i < steps; i++) { p.x += player.vx * dt / steps; p.z += player.vz * dt / steps; if (player.level === -1) cellarCollide(p); else { collideCircle(p, .25, player.fy); spawnCollide(p); } }
+  if (game.chore) { p.x = clamp(p.x, 2.5, 16.5); p.z = clamp(p.z, 14.6, 23.5); player.fy = 0; } // с наказания не убежишь
   p.x = clamp(p.x, -14, 34); p.z = Math.max(p.z, -14); flyTick(dt);
   player.x = p.x; player.z = p.z;
   player.speed = Math.hypot(player.vx, player.vz);
@@ -2791,7 +2818,7 @@ function updatePlayer(dt) {
   }
   // взаимодействие
   _ray2.setFromCamera({ x: 0, y: 0 }, camera);
-  const its = interactables.filter(i => i.active && i.obj.visible !== false).map(i => i.obj);
+  const its = interactables.filter(i => i.active && !i.chore === !game.chore && i.obj.visible !== false).map(i => i.obj);
   const hits = _ray2.intersectObjects([...its, ...wallMeshes, ceil, cellarCeil], true);
   currentIt = null;
   if (hits.length && hits[0].object.userData.it && hits[0].object.userData.it.active) currentIt = hits[0].object.userData.it;
@@ -2876,10 +2903,12 @@ const clock = new THREE.Clock();
 function loop() {
   requestAnimationFrame(loop);
   const raw = clock.getDelta(); let dt = Math.min(raw, .05); if (game.state === 'playing') { perfTick(raw); dt *= TUNE.speed; }
-  if (game.state === 'playing') {
+  if (game.state === 'playing' && game.chore) { choreTick(dt); if (game.chore) { updateWorld(dt); updateHUD(dt); } }
+  else if (game.state === 'playing') {
     updatePlayer(dt); for (const p of parents) p.update(dt); updateBalls(dt); updateWorld(dt); pcMusicTick(dt); updateHUD(dt);
   } else if (game.state === 'caught') {
     game.endT += dt; updateWorld(dt); const p = game.caughtBy;
+    if (game.endT > 2.3 && !game.watch) { startChore(p); return; }
     if (game.endT > 2.3) { if (!game.pun) startPunishment(p); punishTick(dt); if (game.pun.t > game.pun.dur && $('endScreen').classList.contains('hidden')) showEnd(false); renderer.render(scene, camera); return; }
     p.animate(dt);
     // камера смотрит на родителя
@@ -2949,6 +2978,82 @@ function punishTick(dt) {
   A.bron.anim(dt); if (P.kind === 'dad') { const k = Math.sin(P.t * 4); A.bron.md.body.rotation.x = .25 + k * .2; A.bron.md.arms.forEach(a => { a.shd.rotation.x = -.9 + k * .4; a.el.rotation.x = -.4; }); }
   mom.animate(dt); dad.animate(dt);
 }
+/* ============================ НАКАЗАНИЕ — ОТРАБАТЫВАЕШЬ САМ ============================ */
+// мама: оттираешь посуду губкой; папа: чистишь двор лопатой
+const CH_PRAISE = { mom: ['Вот, уже блестит!', 'Три лучше!', 'Не отвлекайся, посуды ещё много!'], dad: ['Вон там ещё сугроб!', 'Давай-давай, веселее!', 'Молодец, копай дальше!'] };
+const chMat = (c, r = .7) => std(c, r);
+function startChore(p) {
+  const pr = ensurePunishProps(), wash = p.kind === 'mom', C = game.chore = { kind: p.kind, p, wash, n: 0, total: wash ? 6 : 8, t: 0, end: 0, parts: [], sndT: 0, root: new THREE.Group() };
+  for (const q of parents) { Object.assign(q, { state: 'task', anim: 'idle', sit: 0, sitTarget: 0, seat: null, curSpeed: 0, headTarget: 0, headYaw: 0, susp: 0, canSee: false, activity: q === p ? 'следит, как ты работаешь' : 'отдыхает' }); }
+  game.alarm = 0; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0; player.level = 0; player.fy = player.vy = player.vx = player.vz = 0; player.crouch = false; TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
+  if (wash) {
+    pr.dishes.visible = true; mom.x = 17.9; mom.z = 2.2; mom.yaw = Math.atan2(19.0 - 17.9, 2.75 - 2.2); dad.x = 15.8; dad.z = 6.85; dad.yaw = Math.PI;
+    player.x = 19.0; player.z = 2.75; C.sx = 0; C.sy = 0; C.root.position.set(0, -.005, -.4); C.root.rotation.x = -.12; camera.add(C.root);
+    const sp = C.sponge = new THREE.Group(); B(sp, .062, .04, .014, chMat('#ffd23a', .95), 0, -.02, 0, { cast: false }); B(sp, .062, .04, .007, chMat('#3aa856', .95), 0, -.02, -.0105, { cast: false });
+    for (let i = 0; i < 3; i++) Sph(sp, .011, chMat('#f1c9a0'), -.018 + i * .018, .022, .004, 1, 1.7, 1, { cast: false }); Sph(sp, .024, chMat('#f1c9a0'), 0, .05, .008, 1.3, 1, .6, { cast: false }); C.root.add(sp);
+    document.documentElement.classList.add('washing'); nextPlate();
+  } else {
+    pr.snowPile.visible = false; frontDoor.rotation.y = 1.5; dad.x = 9.4; dad.z = 13.9; dad.yaw = 0; mom.x = 3.8; mom.z = 9.2; player.x = 9.4; player.z = 15.2; player.yaw = Math.PI; player.pitch = -.2; player.h = 1.25;
+    const sh = C.shovel = new THREE.Group(); rod(sh, 0, .25, 0, 0, -.8, 0, .014, M.woodLight); B(sh, .3, .3, .02, chMat('#d23b2f', .45), 0, -1.06, 0, { cast: false }); for (const x of [-1, 1]) B(sh, .015, .3, .05, chMat('#b02a20', .45), x * .15, -1.06, .02, { cast: false });
+    for (const y of [.12, -.3]) Sph(sh, .042, chMat('#2f6fd2', .95), 0, y, .01, 1, 1.2, 1, { cast: false }); C.load = Sph(sh, .13, snowMat, 0, -.9, .05, 1, .9, .5, { cast: false }); C.load.visible = false; C.root.add(sh); camera.add(C.root); C.swing = 0;
+    scene.add(C.yard = new THREE.Group()); const mark = new THREE.SpriteMaterial({ map: indTex('▼', '#ffd23a'), depthWrite: false });
+    for (const [x, z] of [[9.4, 16.6], [7.4, 17.4], [11.6, 17.8], [9.6, 19.2], [6.6, 20.4], [12.2, 20.6], [8.2, 22.2], [10.4, 22.9]]) {
+      const g = new THREE.Group(), q = freePoint(x, z), snow = new THREE.Group(); g.position.set(q.x, -.12, q.z); g.add(snow);
+      for (let i = 0; i < 6; i++) Sph(snow, rand(.22, .36), chMat('#e9f1fa', .9), i ? rand(-.36, .36) : 0, i ? .08 : .16, i ? rand(-.36, .36) : 0, 1.2, i ? .8 : 1.1, 1.2);
+      const s = new THREE.Sprite(mark); s.scale.setScalar(.28); s.position.y = 1.05; g.add(s); const hit = new THREE.Mesh(new THREE.SphereGeometry(.68, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .25; g.add(hit);
+      C.yard.add(g); const pile = { g, snow, s, hp: 3 }; addInteract(g, { chore: true, label: () => C.end ? '' : '<b>E</b> — копать снег', act: () => dig(pile) }); (C.piles = C.piles || []).push(pile);
+    }
+  }
+  game.pun = null; game.state = 'playing'; $('hud').classList.remove('hidden'); updateObjectives(); lockAndPlay(); card('НАКАЗАНИЕ'); setTimeout(() => card(''), 1300);
+  setTimeout(() => { if (game.chore !== C) return; p.talkT = 3; speak(p.kind, wash ? 'Будешь перемывать всю посуду! И неделю без компьютера!' : 'Бери лопату! Чисти снег во дворе! До самой калитки!', 1, 4); }, 900);
+  setTimeout(() => { if (game.chore === C) toast(wash ? (isTouch ? 'Води пальцем — три тарелку губкой!' : 'Двигай мышкой — три тарелку губкой!') : (isTouch ? 'Подойди к сугробу и жми ✋' : 'Подойди к сугробу и жми E или мышку'), 5); }, 1500);
+}
+function choreText() { const C = game.chore; return `<h3>НАКАЗАНИЕ</h3><div class="o">${C.wash ? '🍽️ Перемой посуду' : '❄️ Убери сугробы'}: <b>${C.n}/${C.total}</b></div>`; }
+function nextPlate() {
+  const C = game.chore, pan = C.n === C.total - 1, g = C.plate = new THREE.Group(), c = pan ? '#3b3f46' : ['#fbfaf6', '#cfe8f5', '#ffe0d0', '#e3f3d8', '#f5e3f3'][C.n % 5], face = r => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), chMat(c, .25)); g.add(m); return m; };
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(.137, .006, 10, 48), chMat(pan ? '#23262b' : '#8fb4d8', .3)); g.add(face(.138), rim); const inner = new THREE.Mesh(new THREE.TorusGeometry(.094, .002, 8, 40), chMat(pan ? '#23262b' : '#b9c8d6', .3)); g.add(inner);
+  if (pan) B(g, .035, .16, .015, M.black, 0, -.3, 0, { cast: false });
+  C.dirt = []; for (let i = 0; i < 8; i++) { // грязные пятна неровной формы
+    const a = i * 2.4 + rand(-.3, .3), r = i ? rand(.045, .115) : .02, sh = new THREE.Shape(), R = rand(.016, .028); for (let k = 0; k <= 12; k++) { const q = k / 12 * Math.PI * 2, rr = R * (k % 12 ? rand(.75, 1.2) : 1); sh[k ? 'lineTo' : 'moveTo'](Math.cos(q) * rr, Math.sin(q) * rr); }
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ color: pick(['#7a4a1e', '#a33a1c', '#c98a1e', '#5d6b22']), roughness: .8, transparent: true, side: THREE.DoubleSide })); m.position.set(Math.cos(a) * r, Math.sin(a) * r, .003 + i * .0004); g.add(m); C.dirt.push({ m, hp: 1 });
+  }
+  g.position.x = -.9; C.plateT = 0; C.out = false; C.root.add(g);
+  const left = punishProps.dishes.children; left.forEach((d, i) => d.visible = i >= left.length * C.n / C.total); // гора посуды тает
+}
+function scrub(dx, dy) { // dx, dy — сдвиг пальца или мышки в пикселях
+  const C = game.chore; if (!C || !C.wash || C.end) return; const k = 1.453 * -C.root.position.z / innerHeight * (isTouch ? 1.1 : 1); C.sx += dx * k; C.sy -= dy * k; const l = Math.hypot(C.sx, C.sy); if (l > .165) { C.sx *= .165 / l; C.sy *= .165 / l; }
+  const mv = Math.min(.05, Math.hypot(dx, dy) * k); if (C.out || C.plateT < .9 || mv < .0005) return; let hit = false;
+  for (const d of C.dirt) if (d.hp > 0 && Math.hypot(d.m.position.x - C.sx, d.m.position.y - C.sy) < .048) { d.hp -= mv * 7; d.m.material.opacity = clamp(d.hp, 0, 1); hit = true; if (d.hp <= 0) d.m.visible = false; }
+  if (hit && C.parts.length < 40) { const b = Sph(C.root, rand(.003, .008), M.white, C.sx + rand(-.03, .03), C.sy + rand(-.02, .02), .02, 1, 1, 1, { cast: false, seg: 8, seg2: 6 }); C.parts.push({ m: b, vx: rand(-.05, .05), vy: rand(.02, .12), vz: 0, g: 0, life: .8, par: C.root }); }
+  if (C.sndT <= 0 && hit) { C.sndT = .11; sNoise({ dur: .09, freq: rand(1800, 2800), type: 'bandpass', gain: .07, q: 1.2 }); }
+  if (C.dirt.every(d => d.hp <= 0)) { C.out = true; C.outT = 0; sfx.pick(); choreStep(); }
+}
+function dig(pile) {
+  const C = game.chore; if (!C || C.end || C.swing > 0 || pile.hp <= 0) return; C.swing = .55; pile.hp--; C.load.visible = true; sNoise({ dur: .25, freq: 900, gain: .22 });
+  const w = new THREE.Vector3(); for (let i = 0; i < 9; i++) { const m = Sph(scene, rand(.04, .09), snowMat, pile.g.position.x + rand(-.2, .2), .25, pile.g.position.z + rand(-.2, .2), 1, 1, 1, { cast: false, seg: 8, seg2: 6 }); w.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw)); C.parts.push({ m, vx: w.x * rand(1.6, 2.8) + rand(-.4, .4), vy: rand(2, 3.2), vz: w.z * rand(1.6, 2.8) + rand(-.4, .4), g: 7, life: 1, par: scene }); }
+  pile.snow.scale.setScalar([.01, .55, .8][pile.hp]); if (pile.hp === 0) { pile.g.visible = false; pile.g.userData.it.active = false; sfx.pick(); choreStep(); }
+}
+function choreStep() {
+  const C = game.chore; C.n++; updateObjectives();
+  if (C.n >= C.total) { C.end = .01; sfx.win(); C.p.talkT = 3; speak(C.kind, C.wash ? 'Молодец! Всё блестит! А теперь — за уроки!' : 'Молодец! Весь двор чистый! А теперь — за уроки!', 1, 4); }
+  else if (C.n % 2 === 0) { C.p.talkT = 2; speak(C.kind, CH_PRAISE[C.kind][(C.n / 2 - 1) % 3], 1, 2.6); }
+}
+function choreTick(dt) {
+  const C = game.chore; C.t += dt; C.sndT -= dt;
+  if (C.wash) {
+    camera.position.set(19.02, 1.36, 2.75); camera.rotation.set(-.5, -Math.PI / 2, 0); C.root.position.z = innerWidth < innerHeight ? -.52 : -.4; $('prompt').innerHTML = promptWas = ''; currentIt = null; player.speed = 0; C.plateT = Math.min(1, C.plateT + dt * 2.6); const e = 1 - Math.pow(1 - C.plateT, 3);
+    if (C.out) { C.outT += dt * 2.2; C.plate.position.x = C.outT * C.outT * .9; C.plate.rotation.z = -C.outT * .8; if (C.outT > 1 && !C.end) { C.root.remove(C.plate); nextPlate(); } } else C.plate.position.x = -.9 * (1 - e);
+    C.sponge.position.set(C.sx, C.sy, .022); C.sponge.rotation.z = Math.sin(C.t * 3) * .05 - C.sx * 2;
+  } else {
+    updatePlayer(dt); C.swing = Math.max(0, C.swing - dt); const k = C.swing > 0 ? Math.sin((1 - C.swing / .55) * Math.PI) : 0; if (C.swing <= .2) C.load.visible = false;
+    C.shovel.position.set(.24 + k * .2, -.24 + k * .12, -.36 - k * .12); C.shovel.rotation.set(1.3 + k * .3, 0, -.12 - k * .5, 'YXZ');
+    for (const p of C.piles) p.s.position.y = 1.05 + Math.sin(C.t * 4) * .06; dad.turnTo(Math.atan2(player.x - dad.x, player.z - dad.z), dt, 3);
+  }
+  for (let i = C.parts.length - 1; i >= 0; i--) { const q = C.parts[i]; q.life -= dt; q.vy -= q.g * dt; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt; if (q.life <= 0) { q.par.remove(q.m); q.m.geometry.dispose(); C.parts.splice(i, 1); } }
+  for (const p of parents) { p.talkT -= dt; p.speakCd -= dt; p.animate(dt); }
+  if (C.end) { C.end += dt; if (C.end > 3.6) { camera.remove(C.root); if (C.yard) scene.remove(C.yard); for (const q of C.parts) q.par.remove(q.m); document.documentElement.classList.remove('washing'); game.chore = null; game.state = 'done'; showEnd(false); } }
+}
+
 function showEnd(won) {
   if (document.pointerLockElement) { game.noPause = true; document.exitPointerLock(); }
   const s = $('endScreen'); s.classList.remove('hidden'); s.classList.toggle('lose', !won); $('hud').classList.add('hidden'); $('subtitle').style.opacity = 0; subT = 0;
@@ -2971,7 +3076,7 @@ function showEnd(won) {
     $('endTitle').textContent = 'ПОПАЛСЯ!';
     if (true) {
       const m = game.caughtBy.kind === 'mom';
-      $('endText').innerHTML = `<b style="color:#ffe27a">Концовка: «${m ? 'Мама тебя поймала' : 'Папа тебя поймал'}»</b><br>` + (m ? 'Наказание: перемыть целую гору посуды. И неделю без компьютера!' : 'Наказание: чистить снег во всём дворе до самой калитки. А горка — завтра.') + `<br><span style="color:#9fd4ff">Открыто концовок: ${gotN}/${ENDINGS.length}</span>`;
+      $('endText').innerHTML = `<b style="color:#ffe27a">Концовка: «${m ? 'Мама тебя поймала' : 'Папа тебя поймал'}»</b><br>` + (m ? 'Ты перемыл целую гору посуды. И ещё неделю без компьютера!' : 'Ты почистил снег во всём дворе до самой калитки. А горка — завтра.') + `<br><span style="color:#9fd4ff">Открыто концовок: ${gotN}/${ENDINGS.length}</span>`;
     } else
     $('endText').innerHTML = (game.caughtBy.kind === 'mom' ? 'Мама' : 'Папа') + ' поймал' + (game.caughtBy.kind === 'mom' ? 'а' : '') + ' тебя.<br>' + pick(['Марш учить уроки! И никакого компьютера неделю!', 'Сначала исправишь двойку — потом горка!', 'Неделя без компьютера и сладкого!', 'Завтра идём в школу вместе с папой. К Марье Ивановне.']);
   }
@@ -4028,7 +4133,7 @@ function syncTouch() {
 }
 function pauseGame() {
   if (game.state !== 'playing') return; game.state = 'paused'; TC.reset(); $('pauseTitle').textContent = 'ПАУЗА'; $('pauseText').textContent = 'Нажми кнопку, чтобы продолжить'; $('resumeBtn').textContent = 'ПРОДОЛЖИТЬ';
-  $('pause').classList.remove('hidden'); $('pauseAdmin').classList.toggle('hidden', !adminOn); if ('speechSynthesis' in window) speechSynthesis.pause();
+  $('pause').classList.remove('hidden'); $('pauseAdmin').classList.toggle('hidden', !adminOn); hushSpeech();
 }
 if (isTouch) {
   const knob = $('joy').firstElementChild; let jid = null, lid = null, ox = 0, oy = 0, lx = 0, ly = 0, sx = 0, sy = 0;
@@ -4036,12 +4141,13 @@ if (isTouch) {
   const joy = e => { let x = (e.clientX - ox) / 48, y = (e.clientY - oy) / 48; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } TC.x = l < .15 ? 0 : x; TC.y = l < .15 ? 0 : -y; knob.style.transform = `translate(${x * 38}px,${y * 38}px)`; };
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault(); if (game.state !== 'playing') return; const r = $('joy').getBoundingClientRect();
-    if (jid === null && e.clientX < innerWidth * .42 && e.clientY > r.top - 60) { jid = e.pointerId; ox = r.left + r.width / 2; oy = r.top + r.height / 2; if (Math.hypot(e.clientX - ox, e.clientY - oy) > 75) { ox = e.clientX; oy = e.clientY; } joy(e); }
+    if (jid === null && !(game.chore && game.chore.wash) && e.clientX < innerWidth * .42 && e.clientY > r.top - 60) { jid = e.pointerId; ox = r.left + r.width / 2; oy = r.top + r.height / 2; if (Math.hypot(e.clientX - ox, e.clientY - oy) > 75) { ox = e.clientX; oy = e.clientY; } joy(e); }
     else if (lid === null) { lid = e.pointerId; lx = sx = e.clientX; ly = sy = e.clientY; }
   });
   addEventListener('pointermove', e => {
     if (e.pointerId === jid) return joy(e); if (e.pointerId !== lid || game.state !== 'playing') return;
     const k = .0052, dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+    if (game.chore && game.chore.wash) return scrub(dx, dy);
     if (game.hidden) { game.hideYaw = clamp(game.hideYaw - dx * k, -1.1, 1.1); game.hidePitch = clamp(game.hidePitch - dy * k, -.7, .6); }
     else { player.yaw -= dx * k; player.pitch = clamp(player.pitch - dy * k, -1.45, 1.45); }
   });
@@ -4121,7 +4227,7 @@ game.state = 'menu';
 if (sessionStorage.getItem('pdr-auto')) { sessionStorage.removeItem('pdr-auto'); $('menu').classList.remove('hidden'); $('playBtn').textContent = 'ИГРАТЬ СНОВА'; }
 else $('menu').classList.remove('hidden');
 loop();
-window.__game = { BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
+window.__game = { mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
 </script>
 </body>
 </html>
