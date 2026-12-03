@@ -510,6 +510,24 @@ function texWallpaper(base, acc, type) {
   } else if (type === 'paint') { grain(g, S, S, 4000, .03); }
   return c;
 }
+function texKidWall() { // обои Бронислава: ракеты, планеты, геймпады и молнии на мятном фоне
+  const S = 1024, [c, g] = cnv(S), at = (x, y, r, k, f) => { g.save(); g.translate(x, y); g.rotate(r); g.scale(k, k); f(); g.restore(); };
+  g.fillStyle = '#a5dcc0'; g.fillRect(0, 0, S, S); for (let x = 0; x < S; x += 128) { g.fillStyle = 'rgba(255,255,255,.13)'; g.fillRect(x, 0, 64, S); } grain(g, S, S, 12000, .03);
+  const E = (x, y, rx, ry, col, r = 0) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, r, 0, 7); g.fill(); }, P = (pts, col) => { g.fillStyle = col; g.beginPath(); pts.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fill(); };
+  const rocket = () => {
+    P([[-30, 30], [-56, 78], [-20, 62]], '#e2504a'); P([[30, 30], [56, 78], [20, 62]], '#e2504a'); P([[-18, 66], [0, 122], [18, 66]], '#ffb83a'); P([[-9, 66], [0, 98], [9, 66]], '#fff0a0');
+    g.fillStyle = '#fbfbf7'; g.beginPath(); g.moveTo(0, -92); g.bezierCurveTo(44, -44, 40, 22, 24, 68); g.lineTo(-24, 68); g.bezierCurveTo(-40, 22, -44, -44, 0, -92); g.fill();
+    g.save(); g.clip(); g.fillStyle = '#e2504a'; g.fillRect(-50, -100, 100, 48); g.restore(); E(0, -14, 18, 18, '#2f5f9e'); E(0, -14, 12, 12, '#9fdcff');
+  };
+  const planet = () => { E(0, 0, 50, 50, '#f2a65a'); g.save(); g.beginPath(); g.arc(0, 0, 50, 0, 7); g.clip(); g.fillStyle = '#e08a42'; g.fillRect(-50, -18, 100, 12); g.fillRect(-50, 14, 100, 16); g.restore(); g.strokeStyle = '#fff3cf'; g.lineWidth = 9; g.beginPath(); g.ellipse(0, 0, 82, 20, -.3, -.35, Math.PI + .35); g.stroke(); };
+  const pad = () => {
+    g.fillStyle = '#34557f'; g.beginPath(); g.moveTo(-48, -36); g.lineTo(48, -36); g.bezierCurveTo(86, -36, 96, 44, 76, 50); g.bezierCurveTo(56, 54, 46, 20, 30, 18); g.lineTo(-30, 18); g.bezierCurveTo(-46, 20, -56, 54, -76, 50); g.bezierCurveTo(-96, 44, -86, -36, -48, -36); g.fill();
+    g.fillStyle = '#fff'; g.fillRect(-58, -14, 32, 10); g.fillRect(-47, -25, 10, 32); E(42, -20, 6, 6, '#ffd23a'); E(54, -8, 6, 6, '#e2504a'); E(42, 4, 6, 6, '#52c98a'); E(30, -8, 6, 6, '#6fb8ff');
+  };
+  const bolt = () => P([[10, -58], [-32, 10], [-4, 10], [-14, 58], [32, -14], [4, -14]], '#ffd23a'), star = () => { const q = []; for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, r = i % 2 ? 11 : 25; q.push([Math.cos(a) * r, Math.sin(a) * r]); } P(q, '#ffffff'); };
+  for (const [f, x, y, r, k] of [[rocket, 170, 190, .45, .95], [pad, 520, 150, -.15, .95], [planet, 850, 190, 0, .95], [bolt, 350, 330, .1, .85], [planet, 170, 540, .2, .8], [rocket, 520, 560, -.4, .95], [pad, 850, 520, .2, .9], [bolt, 690, 345, -.2, .75], [pad, 190, 860, .15, .9], [bolt, 520, 880, .15, .95], [rocket, 850, 840, .3, .9], [star, 345, 100, 0, 1], [star, 690, 90, .3, .8], [star, 340, 660, .2, .9], [star, 690, 690, 0, 1], [star, 360, 940, .4, .7], [star, 690, 950, .2, .9], [star, 60, 360, 0, .8], [star, 960, 350, .3, .9], [star, 60, 700, .2, .9]]) at(x, y, r, k, f);
+  return c;
+}
 function texSiding(base) {
   const S = 256; const [c, g] = cnv(S);
   for (let y = 0; y < S; y += 32) {
@@ -969,7 +987,7 @@ function roomAt(x, z) {
 }
 
 const WP = {
-  kid: texMat(texWallpaper('#a9c9e8', '#ffffff', 'stars'), .55),
+  kid: texMat(texKidWall(), 1.15),
   bath: texMat(texTiles('#cfe6ee', '#bfdbe6', 4, '#f4f8fa', 4), .6, { roughness: .25 }),
   parents: texMat(texWallpaper('#eadcc4', '#c7a273', 'flowers'), .6),
   hall: texMat(texWallpaper('#f6f5f1', '#f6f5f1', 'paint'), .8),
@@ -2676,7 +2694,8 @@ let invKey = '';
 function renderInv() {
   const items = [['🎒', 'рюкзак', inv.backpack], ['🥾', 'ботинки', inv.sneakers], ['🔑', 'ключи', inv.keys], ['🗝️', 'ключ ПУ', inv.panelKey, 'ПУ'], ['📝', 'пароль', PCS.note], ['⚽', 'мячики', game.balls > 0, '', game.balls], ['🍬', 'конфеты', game.candies > 0, '', game.candies]];
   const k = items.map(i => (i[2] ? 1 : 0) + ':' + (i[4] ?? '')).join(); if (k === invKey) return; invKey = k;
-  $('invBar').innerHTML = items.map(([ic, name, on, tag, n]) => `<div class="slot ${on ? 'on' : ''}" title="${name}"><span class="ic">${ic}</span>${tag && on ? `<span class="tag">${tag}</span>` : ''}${n ? `<b>${n}</b>` : ''}<i>${name}</i></div>`).join('');
+  $('invBar').classList.toggle('hidden', !items.some(i => i[2])); // видно только то, что уже взял
+  $('invBar').innerHTML = items.filter(i => i[2]).map(([ic, name, on, tag, n]) => `<div class="slot ${on ? 'on' : ''}" title="${name}"><span class="ic">${ic}</span>${tag && on ? `<span class="tag">${tag}</span>` : ''}${n ? `<b>${n}</b>` : ''}<i>${name}</i></div>`).join('');
 }
 function updateObjectives() {
   const o = [[inv.backpack, '🎒 Возьми рюкзак (в твоей комнате)'], [inv.sneakers, '🥾 Найди зимние ботинки (у входной двери)'], [inv.keys, '🔑 Найди ключи от двери (где-то в доме)'], [frontDoorOpen > 0 || frontDoorOpening, '🚪 Открой входную дверь'], [false, '🛷 Беги к калитке — там ждут Макар и Егор']];
