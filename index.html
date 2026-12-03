@@ -2,7 +2,9 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Побег">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Golos+Text:wght@400;600;800&display=swap">
 <title>Побег от родителей</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -99,6 +101,97 @@ canvas{display:block}
 .intro-credit b{font-family:"Russo One","Arial Black",Impact,sans-serif;font-weight:400;color:#ffb44a}
 .intro-credit .claude{font-family:Georgia,"Times New Roman",serif;color:#d97757}
 #loading{position:fixed;inset:0;z-index:50;background:#04060f;display:flex;align-items:center;justify-content:center;font-size:26px;color:#9fd4ff;letter-spacing:2px}
+/* ---- админ-панель: вид один в один как в «Побеге от Бронислава» ---- */
+.a-screen{--night:#0d0c12;--plate:rgba(14,12,20,.84);--line:rgba(240,228,206,.15);--lamp:#ffb44a;--rec:#ff2d4f;--safe:#52e08e;--chalk:#f0e4ce;--muted:#a59c8c;--display:"Russo One","Arial Black",Impact,sans-serif;
+  position:fixed;inset:0;z-index:32;display:flex;align-items:center;justify-content:center;padding:20px max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px));background:linear-gradient(180deg,rgba(13,12,18,.72),rgba(13,12,18,.92));overflow-y:auto;color:var(--chalk);font-family:"Golos Text",system-ui,-apple-system,"Segoe UI",sans-serif;touch-action:pan-y}
+.a-screen button{font:inherit;color:inherit;cursor:pointer}.a-screen button:focus-visible{outline:2px solid var(--lamp);outline-offset:3px}
+.a-card{width:min(580px,100%);display:flex;flex-direction:column;gap:16px;margin:auto 0;text-align:left}
+.a-card .eyebrow{font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--lamp)}.a-card .rec{color:var(--rec)}
+.a-card h2{margin:0;font-family:var(--display);font-weight:400;font-size:clamp(38px,9.5vw,68px);line-height:.95;text-wrap:balance}
+.a-card .lede{font-size:17px;line-height:1.5;max-width:48ch}
+.a-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.a-screen .go{align-self:flex-start;padding:14px 34px;border:0;border-radius:12px;background:var(--lamp);color:#1d1305;font-family:var(--display);font-size:22px;letter-spacing:.04em;box-shadow:0 5px 0 #a8661a;transition:transform .08s,box-shadow .08s}
+.a-screen .go:active{transform:translateY(4px);box-shadow:0 1px 0 #a8661a}
+.a-screen .ghost{padding:13px 22px;border-radius:12px;border:1px solid var(--line);background:var(--plate);font-weight:600}
+.a-screen .danger-btn{border-color:rgba(255,59,47,.45);color:#ff8a80}
+.ap-ico{width:1.25em;height:1.25em;vertical-align:-.3em;margin-right:6px}
+.cheats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:8px}
+.cheats button{padding:11px 14px;border-radius:10px;border:1px solid var(--line);background:var(--plate);text-align:left;display:flex;flex-direction:column;gap:2px}
+.cheats button span{font-weight:600}
+.cheats button span::after{content:"выкл";float:right;font-family:var(--display);font-size:11px;padding:1px 7px;border-radius:6px;background:rgba(255,255,255,.1);color:var(--muted)}
+.cheats button small{color:var(--muted);font-size:12px}
+.cheats button[aria-pressed="true"]{border-color:var(--safe);box-shadow:inset 0 0 0 1px var(--safe)}
+.cheats button[aria-pressed="true"] span::after{content:"вкл";background:rgba(82,224,142,.18);color:var(--safe)}
+.ap{width:min(520px,100%);margin:auto 0;display:flex;flex-direction:column;gap:11px;padding:18px 22px 20px;border-radius:12px;background:rgba(24,62,160,.86);border:2px solid rgba(170,205,255,.6);box-shadow:0 12px 40px rgba(0,0,0,.55);color:#eaf2ff;font-family:Arial,Helvetica,sans-serif}
+.ap h2{margin:0 0 4px;font:800 20px/1 Arial,Helvetica,sans-serif;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:10px}
+.ap-logo{width:36px;height:36px;flex:none}
+.ap-pick{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:center}.ap-spawn{grid-template-columns:1fr auto auto}
+.ap-pick>span,.ap-tog>span,.ap-slide>span{font-weight:700;font-size:13px;letter-spacing:.04em;text-transform:uppercase;text-align:right}
+.ap select{min-width:0;height:34px;padding:0 8px;border-radius:6px;border:0;background:#f4f7ff;color:#14213d;font:600 14px Arial,Helvetica,sans-serif}
+.a-screen .ap-pick button,.a-screen .ap-go{height:34px;padding:0 16px;border-radius:7px;border:2px solid #cfe0ff;background:#0f2a78;color:#fff;font:800 13px Arial,Helvetica,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+#apToggles{display:flex;flex-direction:column;gap:6px}
+.ap-tog{display:grid;grid-template-columns:1fr 34px;gap:14px;align-items:center}
+.a-screen .ap-tog button{width:30px;height:30px;justify-self:end;border-radius:6px;border:2px solid #cfe0ff;background:rgba(255,255,255,.08);color:#fff;font:800 18px/1 Arial,sans-serif}
+.ap-tog button[aria-pressed="true"]{background:#4a9bff!important}.ap-tog button[aria-pressed="true"]::after{content:"✓"}
+.ap-slide{display:grid;grid-template-columns:1fr 200px;gap:14px;align-items:center}.ap-slide>div{display:grid;grid-template-columns:1fr 1fr}
+.ap-slide input{grid-column:1/-1;width:100%;accent-color:#9cc6ff}.ap-slide small{font-size:10px;opacity:.8}.ap-slide small:last-child{text-align:right}
+#orderNote{min-height:1.2em;font-size:13px;text-align:center;opacity:.9}
+.a-screen .ap-go{align-self:center;height:40px;padding:0 26px;margin-top:4px;background:#2f6fd8}
+@media (max-width:460px){.ap-slide{grid-template-columns:1fr 150px}.ap-pick:not(.ap-spawn){grid-template-columns:70px 1fr auto}}
+.spawn-cat{display:flex;flex-direction:column;gap:8px}.spawn-cat+.spawn-cat{margin-top:14px}.spawn-cat .label{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.spawn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:8px}
+.spawn-grid button{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--plate);text-align:left;font-weight:600;font-size:14px;min-width:0}.spawn-grid button:hover{border-color:var(--safe)}
+.admin-gate{width:min(760px,100%);margin:22px auto 0;padding:14px 16px;border-radius:12px;border:1px dashed rgba(240,228,206,.25);background:rgba(14,12,20,.84);display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;text-align:left;font-family:"Golos Text",system-ui,sans-serif}
+.admin-gate.open{border-style:solid;border-color:#ffb44a}
+.admin-gate p{font-size:14px;line-height:1.45;color:#a59c8c;flex:1 1 220px}.admin-gate.open p{color:#f0e4ce}
+.admin-gate .bar{flex:1 1 100%;height:6px;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}.admin-gate .bar i{display:block;height:100%;background:#ffb44a}
+.admin-gate button{padding:13px 22px;border-radius:12px;border:1px solid rgba(240,228,206,.15);background:rgba(14,12,20,.84);color:#f0e4ce;font:inherit;font-weight:600;cursor:pointer}
+.btn.blue{background:linear-gradient(#cfe6ff,#7fb8ff);box-shadow:0 5px 0 #2a5a9a}
+#adminGameBtn{position:absolute;right:16px;bottom:50px;pointer-events:auto;width:52px;height:52px;padding:4px;border:0;background:none;cursor:pointer;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+#adminGameBtn svg{width:100%;height:100%;display:block}#adminGameBtn:hover svg{transform:scale(1.08)}
+#adminTag{position:absolute;left:18px;bottom:16px;padding:3px 10px;font-family:"Russo One","Arial Black",sans-serif;font-size:12px;letter-spacing:.08em;color:#52e08e;border:1px solid rgba(82,224,142,.45);border-radius:10px;background:rgba(14,12,20,.84)}
+/* ---- телефон ---- */
+html{overscroll-behavior:none}canvas{touch-action:none}
+.overlay{overflow-y:auto;justify-content:safe center;touch-action:pan-y}
+#touchUI{display:none}
+.touch #touchUI{display:block}
+#touchUI button{position:absolute;pointer-events:auto;width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.4);background:rgba(10,18,40,.5);color:#fff;font-size:26px;line-height:1;padding:0;touch-action:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none}
+#touchUI button:active,#touchUI button.on{background:rgba(255,190,70,.65);border-color:#ffe27a}
+.touch{--sr:max(14px,env(safe-area-inset-right,0px));--sl:max(14px,env(safe-area-inset-left,0px));--up:0px}
+#tAct{right:calc(var(--sr) + 4px);bottom:calc(var(--up) + 20px);width:80px!important;height:80px!important;font-size:36px!important}
+#tAct.hot{background:rgba(82,224,142,.6)!important;border-color:#b6ffd0!important}
+#tRun{right:calc(var(--sr) + 98px);bottom:calc(var(--up) + 16px)}
+#tCrouch{right:calc(var(--sr) + 88px);bottom:calc(var(--up) + 82px)}
+#tBall{right:calc(var(--sr) + 16px);bottom:calc(var(--up) + 112px)}
+#tAlt{right:calc(var(--sr) + 152px);bottom:calc(var(--up) + 70px)}
+#tPause{right:var(--sr);top:10px;width:42px!important;height:42px!important;font-size:18px!important}
+#tSpawn{left:var(--sl);top:46%;width:46px!important;height:46px!important}
+#tUp,#tDown,#tLand{width:46px!important;height:46px!important;font-size:20px!important}
+#tUp{right:calc(var(--sr) + 84px);bottom:calc(var(--up) + 150px)}#tDown{right:calc(var(--sr) + 140px);bottom:calc(var(--up) + 134px)}#tLand{right:calc(var(--sr) + 196px);bottom:calc(var(--up) + 118px)}
+#joy{position:absolute;left:calc(var(--sl) + 14px);bottom:calc(var(--up) + 22px);width:124px;height:124px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(10,18,40,.28)}
+#joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:rgba(255,255,255,.45)}
+.touch #chipCrouch,.touch #clockHud{display:none}
+.touch #bottom{bottom:20px;transform:translateX(-50%) scale(.62);transform-origin:50% 100%}
+.touch #objectives{left:var(--sl);top:10px;min-width:0;max-width:210px;padding:7px 10px;font-size:11px;pointer-events:auto;backdrop-filter:none}
+.touch #objectives h3{font-size:10px;margin-bottom:2px}.touch #objectives .o{margin:2px 0}.touch #objectives .tip{display:none}.touch #objectives.mini>:not(h3){display:none}
+.touch #status{right:calc(var(--sr) + 50px);top:10px;gap:5px}
+.touch .pstat{min-width:0;width:150px;padding:4px 8px;font-size:10px;gap:6px}.touch .pstat .ic{font-size:17px}.touch .pstat .bar{margin-top:2px;height:4px}
+.touch #prompt{pointer-events:auto;font-size:15px;padding:8px 14px;white-space:normal;width:max-content;max-width:70vw;text-align:center}
+.touch #toast{font-size:17px;width:min(80vw,420px)}
+.touch #subtitle{font-size:15px;bottom:84px;width:max-content;max-width:56vw;padding:6px 12px}
+.touch #adminGameBtn{right:calc(var(--sr) + 2px);top:56px;bottom:auto;width:42px;height:42px}
+.touch #adminTag{left:calc(var(--sl) + 218px);top:10px;bottom:auto;font-size:10px}
+.touch #skipBtn{font-size:15px;right:var(--sr)}
+.touch .btn{padding:11px 24px;font-size:18px;margin:6px;touch-action:manipulation}
+.touch .story{font-size:14px;margin:10px auto 6px}
+.touch #menu h1{font-size:clamp(30px,6.5vw,60px)}
+.touch .diff{flex-wrap:wrap}.touch .diff button{font-size:14px;padding:8px 14px}
+.touch .controls{font-size:12px;margin-top:8px}
+.touch #pause h2,.touch #endScreen h2{font-size:34px}.touch #endText{font-size:15px;margin:8px auto}.touch #endStats{font-size:13px;margin-bottom:6px}
+.touch #macView{zoom:.62}.touch #mac input{font-size:26px!important}.touch #panelUI .dev{zoom:.8}
+.touch #objectives .o.done{display:none}.touch .ap{zoom:.8}.touch .a-card h2{font-size:36px}
+.touch .ind{top:-110px;transform-origin:14px 110px}
+@media (orientation:portrait){.touch{--up:64px}#tUp{right:calc(var(--sr) + 20px);bottom:calc(var(--up) + 182px)}#tDown{right:calc(var(--sr) + 78px);bottom:calc(var(--up) + 162px)}#tLand{right:calc(var(--sr) + 134px);bottom:calc(var(--up) + 140px)}.touch #toast{top:32%}.touch #bottom{bottom:22px}.touch #objectives{max-width:150px}.touch #status{right:calc(var(--sr) + 48px)}.touch .pstat{width:128px}.touch #subtitle{bottom:318px;max-width:86vw}.touch #adminTag{left:var(--sl);top:auto;bottom:236px}.touch #macView{zoom:.5}}
 </style>
 </head>
 <body>
@@ -145,6 +238,12 @@ canvas{display:block}
   <div id="prompt"></div>
   <div id="indicators"></div>
   <div id="toast" style="opacity:0"></div>
+  <div id="adminTag" class="hidden">ADMIN</div>
+  <button id="adminGameBtn" class="hidden" type="button" aria-label="Админ-панель" title="Админ-панель (P)"><svg aria-hidden="true"><use href="#adminLogo"/></svg></button>
+  <div id="touchUI"><div id="joy"><i></i></div>
+    <button id="tAct" aria-label="Действие">✋</button><button id="tRun" aria-label="Бежать">🏃</button><button id="tCrouch" aria-label="Присесть">🧎</button><button id="tBall" aria-label="Бросить мячик">⚽</button><button id="tAlt" class="hidden" aria-label="Подложить подушки">🛏️</button>
+    <button id="tPause" aria-label="Пауза">⏸</button><button id="tSpawn" class="hidden" aria-label="Создать предмет">📦</button><button id="tUp" class="hidden" aria-label="Вверх">⬆️</button><button id="tDown" class="hidden" aria-label="Вниз">⬇️</button><button id="tLand" class="hidden" aria-label="Приземлиться">🛬</button>
+  </div>
   <div id="bottom">
     <div class="chip" id="chipCrouch">🧍 Стоя</div>
     <div id="invBar"></div>
@@ -168,7 +267,7 @@ canvas{display:block}
     <button data-d="normal" class="on">Нормальный</button>
     <button data-d="hard">Сложный</button>
   </div>
-  <div><button class="btn" id="playBtn">ИГРАТЬ</button><button class="btn" id="endingsBtn" style="background:linear-gradient(#cfe6ff,#7fb8ff);box-shadow:0 5px 0 #2a5a9a">🏆 КОНЦОВКИ</button></div>
+  <div><button class="btn" id="playBtn">ИГРАТЬ</button><button class="btn" id="endingsBtn" style="background:linear-gradient(#cfe6ff,#7fb8ff);box-shadow:0 5px 0 #2a5a9a">🏆 КОНЦОВКИ</button><button class="btn blue hidden" id="adminBtn"><svg class="ap-ico" aria-hidden="true"><use href="#adminLogo"/></svg>АДМИН-ПАНЕЛЬ</button></div>
   <div class="controls">
     <b>W A S D</b><span>ходить</span>
     <b>Мышь</b><span>осматриваться</span>
@@ -187,12 +286,14 @@ canvas{display:block}
   <p class="story" id="pauseText">Нажми кнопку, чтобы продолжить</p>
   <button class="btn" id="resumeBtn">ПРОДОЛЖИТЬ</button>
   <button class="btn" id="restartBtn2" style="background:linear-gradient(#cfe6ff,#7fb8ff);box-shadow:0 5px 0 #2a5a9a">ЗАНОВО</button>
+  <button class="btn blue hidden" id="pauseAdmin"><svg class="ap-ico" aria-hidden="true"><use href="#adminLogo"/></svg>АДМИН-ПАНЕЛЬ</button>
 </div>
 
 <div id="endingsScreen" class="overlay hidden">
   <h2 style="font-size:48px;color:#ffe27a;text-shadow:0 4px 0 #6b3b00">🏆 КОНЦОВКИ</h2>
   <div id="endingsCount" class="story" style="margin:8px auto 14px"></div>
   <div id="endingsList" style="display:flex;gap:18px;flex-wrap:wrap;justify-content:center"></div>
+  <div class="admin-gate" id="adminGate"></div>
   <button class="btn" id="endingsBack" style="margin-top:22px">НАЗАД</button>
 </div>
 
@@ -203,7 +304,66 @@ canvas{display:block}
   <button class="btn" id="againBtn">ЕЩЁ РАЗ</button>
 </div>
 
-<script src="bron_video.js"></script>
+<!-- логотип админ-панели: молоток и гаечный ключ -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="adminLogo" viewBox="0 0 64 64">
+    <g fill="#2f7bff" stroke="#eaf2ff" stroke-width="2.4" stroke-linejoin="round">
+      <path transform="rotate(45 32 32)" d="M22 14Q22 5 27 4.5L28 4.5V13H36V4.5L37 4.5Q42 5 42 14Q42 22 36 23.5V55Q36 60 32 60Q28 60 28 55V23.5Q22 22 22 14Z"/>
+      <g transform="rotate(-45 32 32)"><rect x="28.8" y="16" width="6.4" height="44" rx="3.2"/><rect x="15" y="5" width="34" height="13" rx="3"/></g>
+    </g>
+  </symbol>
+</svg>
+<section class="a-screen hidden" id="adminScreen">
+  <div class="a-card">
+    <div class="eyebrow"><span class="rec">● ADMIN</span> · все концовки открыты</div>
+    <h2><svg class="ap-ico" aria-hidden="true"><use href="#adminLogo"/></svg>Админ-панель</h2>
+    <p class="lede">Читы работают в следующем забеге. Мама и папа об этом не узнают.</p>
+    <div class="cheats" id="cheats">
+      <button type="button" data-c="ghost"><span>Невидимка</span><small>Родители тебя не видят и не слышат</small></button>
+      <button type="button" data-c="god"><span>Неуловимый</span><small>Родители не могут тебя поймать</small></button>
+      <button type="button" data-c="freeze"><span>Заморозка</span><small>Родители стоят на месте</small></button>
+      <button type="button" data-c="fast"><span>Турбо</span><small>Бегаешь в два раза быстрее</small></button>
+      <button type="button" data-c="fly"><span>Полёт</span><small class="kbd">Пробел — вверх, X — вниз, L — сесть</small></button>
+      <button type="button" data-c="spawn"><span>Спавн объектов</span><small class="kbd2">В игре: B — меню объектов</small></button>
+      <button type="button" data-c="key"><span>Вещи в кармане</span><small>Начинаешь сразу с рюкзаком, ботинками и ключами</small></button>
+    </div>
+    <div class="a-row">
+      <button class="go" id="adminPlay" type="button">ИГРАТЬ С ЧИТАМИ</button>
+      <button class="ghost" id="adminOff" type="button">Выключить всё</button>
+      <button class="ghost" id="adminBack" type="button">Назад</button>
+      <button class="ghost danger-btn" id="adminReset" type="button">Сбросить концовки</button>
+    </div>
+  </div>
+</section>
+<section class="a-screen hidden" id="adminGame">
+  <div class="ap" role="dialog" aria-labelledby="apTitle">
+    <h2 id="apTitle"><svg class="ap-logo" aria-hidden="true"><use href="#adminLogo"/></svg>Админ-панель</h2>
+    <div class="ap-pick ap-spawn"><select id="apSpawn" aria-label="Предмет"></select><button type="button" id="apCreate">Создать</button><button type="button" id="apClear">Убрать</button></div>
+    <div id="apToggles"></div>
+    <div class="ap-slide"><span>Размер тела</span><div><input type="range" id="apBody" min="0.5" max="2" step="0.05" value="1"><small>x0.5</small><small>x2.0</small></div></div>
+    <div class="ap-slide"><span>Размер родителей</span><div><input type="range" id="apPar" min="0.5" max="2" step="0.05" value="1"><small>x0.5</small><small>x2.0</small></div></div>
+    <div class="ap-slide"><span>Скорость игры</span><div><input type="range" id="apSpeed" min="0.5" max="2" step="0.05" value="1"><small>x0.5</small><small>x2.0</small></div></div>
+    <div class="ap-pick"><span>Мама</span><select id="orders0" aria-label="Что делать маме"></select><button type="button" data-who="0">Вперёд</button></div>
+    <div class="ap-pick"><span>Папа</span><select id="orders1" aria-label="Что делать папе"></select><button type="button" data-who="1">Вперёд</button></div>
+    <p id="orderNote" aria-live="polite"></p>
+    <button type="button" class="ap-go" id="adminResume">Продолжить игру</button>
+  </div>
+</section>
+<section class="a-screen hidden" id="spawnMenu">
+  <div class="a-card">
+    <div class="eyebrow"><span class="rec">● ADMIN</span> · спавн объектов</div>
+    <h2>Что заспавнить?</h2>
+    <p class="lede">Предмет появится прямо перед тобой. Вещи можно подобрать в инвентарь.</p>
+    <div id="spawnList"></div>
+    <div class="a-row">
+      <button class="go" id="spawnClose" type="button">ЗАКРЫТЬ</button>
+      <button class="ghost" id="spawnUndo" type="button">Убрать последний</button>
+      <button class="ghost danger-btn" id="spawnClear" type="button">Убрать всё</button>
+    </div>
+  </div>
+</section>
+
+<script src="bron_video.js" async onload="window.__bronReady&&window.__bronReady()"></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -226,6 +386,14 @@ function angDiff(a, b) { let d = b - a; while (d > Math.PI) d -= Math.PI * 2; wh
 function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
 function shade(h, a) { const [r, g, b] = hexToRgb(h); const f = 1 + a; return `rgb(${clamp(r * f | 0, 0, 255)},${clamp(g * f | 0, 0, 255)},${clamp(b * f | 0, 0, 255)})`; }
 
+const isTouch = matchMedia('(pointer:coarse)').matches; if (isTouch) document.documentElement.classList.add('touch');
+const TC = { x: 0, y: 0, run: false, up: false, down: false, reset() { } }; // сенсорное управление
+// читы админ-панели
+const CHEATS = { ghost: false, god: false, freeze: false, fast: false, fly: false, spawn: false, key: false }, TUNE = { body: 1, par: 1, speed: 1 };
+try { const sv = JSON.parse(localStorage.getItem('pdr-admin') || '{}'); for (const k in CHEATS) CHEATS[k] = !!sv[k]; } catch (e) { }
+let adminOn = false; try { adminOn = localStorage.getItem('pdr-admin-forever') === '1'; } catch (e) { }
+const cheat = k => adminOn && CHEATS[k], anyCheat = () => adminOn && Object.values(CHEATS).some(Boolean);
+const blind = () => DIFF.practice || cheat('ghost') || cheat('freeze'); // родители тебя не замечают
 const DIFFS = {
   practice: { range: 1.0, rate: 1.0, chase: 1.0, label: 'Практика', practice: true },
   easy:   { range: 0.75, rate: 0.6, chase: 0.88, label: 'Лёгкий' },
@@ -236,10 +404,10 @@ let DIFF = DIFFS[sessionStorage.getItem('pdr-diff') || 'normal'] || DIFFS.normal
 
 /* ============================ RENDERER ============================ */
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.35 : 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = isTouch ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;          // тени статичные — считаются один раз
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
@@ -1077,7 +1245,7 @@ buildWall('v', 11.5, 8.5, 12.92, WP.hall, WP.living, [{ a: 9.4, b: 10.4, bottom:
 const hemi = new THREE.HemisphereLight(0xe2ecff, 0x9a9088, 1.25); scene.add(hemi);
 const moon = new THREE.DirectionalLight(0xfff0da, 2.3); // зимнее солнце
 moon.position.set(-4, 20, 36); moon.target.position.set(10, 0, 6.5); scene.add(moon, moon.target);
-moon.castShadow = true; moon.shadow.mapSize.set(2048, 2048);
+moon.castShadow = true; moon.shadow.mapSize.set(isTouch ? 1536 : 2048, isTouch ? 1536 : 2048);
 Object.assign(moon.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 });
 moon.shadow.bias = -.0006; moon.shadow.normalBias = .03;
 
@@ -1852,9 +2020,9 @@ function segClear(ax, az, bx, bz, r = .24, wallsOnly = false) {
   for (const c of colliders) { if (!c.active) continue; if (wallsOnly && c.tag !== 'wall' && c.tag !== 'frontdoor' && c.tag !== 'door') continue; if (c.maxY < .3) continue; if (segBox(ax, az, bx, bz, c, r)) return false; }
   return true;
 }
-function collideCircle(p, r) {
-  for (let it = 0; it < 2; it++) for (const c of colliders) {
-    if (!c.active || c.maxY < .3) continue;
+function collideCircle(p, r, fy = 0, list = colliders) {
+  for (let it = 0; it < 2; it++) for (const c of list) {
+    if (!c.active || c.maxY < Math.max(.3, fy + .02)) continue;
     const cx = clamp(p.x, c.minX, c.maxX), cz = clamp(p.z, c.minZ, c.maxZ), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
     if (d2 < r * r) {
       if (d2 > 1e-8) { const d = Math.sqrt(d2); p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
@@ -1992,7 +2160,7 @@ function speak(who, text, vol = 1, dur) {
 
 /* ============================ ИГРОВОЕ СОСТОЯНИЕ ============================ */
 const game = { state: 'loading', t: 0, alarm: 0, hidden: null, decoy: false, spotted: 0, candies: 0, balls: 1, flashlight: false, noise: 0, toyBoxTaken: false, endT: 0, caughtBy: null, hints: {}, hideYaw: 0, hidePitch: 0, chaseMusicT: 0, beat: 0, heartT: 0, cricketT: 2, tickT: 1, meteorT: 3 };
-const player = { level: 0, x: 1.55, z: 1.6, vx: 0, vz: 0, yaw: 0, pitch: 0, h: 1.25, crouch: false, stamina: 1, bob: 0, stepAcc: 0, speed: 0, running: false };
+const player = { fy: 0, vy: 0, landing: false, level: 0, x: 1.55, z: 1.6, vx: 0, vz: 0, yaw: 0, pitch: 0, h: 1.25, crouch: false, stamina: 1, bob: 0, stepAcc: 0, speed: 0, running: false };
 const keysDown = {};
 
 const flash = new THREE.SpotLight(0xfff4dd, 0, 16, .42, .45, 2); flash.position.set(.12, -.12, 0); camera.add(flash); camera.add(flash.target); flash.target.position.set(0, 0, -3);
@@ -2025,7 +2193,7 @@ function triggerAlarm(by) {
   for (const p of parents) if (p.state !== 'chase') p.nextTask();
 }
 function caught(p, line) {
-  if (game.state !== 'playing') return;
+  if (game.state !== 'playing' || cheat('god') || player.fy > 1.6) return;
   game.state = 'caught'; game.caughtBy = p; game.endT = 0;
   if (game.hidden) { const s = game.hidden; game.hidden = null; s.meshes.forEach(m => m && (m.visible = true)); if (s.doors) s.doors.forEach(d => { d.pv.visible = true; d.pv.rotation.y = d.s * 1.6; }); $('hideOverlay').className = ''; camera.position.set(s.cam.x, s.cam.y, s.cam.z); }
   p.say(line || pick(LINES[p.kind].caught), 1); sfx.caught(); p.state = 'caughtPose';
@@ -2126,7 +2294,7 @@ class Parent {
     this.cycle++;
     if (this.kind === 'mom') {
       if (this.cycle === 1) return MOM_TASKS.laundry;
-      if (!DIFF.practice && (this.cycle === 2 || (this.sinceCheck >= 2 && Math.random() < .55) || this.sinceCheck >= 4)) { this.sinceCheck = 0; return MOM_TASKS.kidcheck; } // в практике детскую не проверяет
+      if (!blind() && (this.cycle === 2 || (this.sinceCheck >= 2 && Math.random() < .55) || this.sinceCheck >= 4)) { this.sinceCheck = 0; return MOM_TASKS.kidcheck; } // в практике детскую не проверяет
       this.sinceCheck++;
       const opts = ['dishes', 'bath', 'tv', 'hallwin', 'laundry'].filter(k => k !== this.lastTaskId);
       return MOM_TASKS[pick(opts)];
@@ -2154,6 +2322,7 @@ class Parent {
       this.x = lerp(this.seat.sx, this.seat.x, this.sit); this.z = lerp(this.seat.sz, this.seat.z, this.sit);
       if (this.sit <= 0 && this.sitTarget === 0) this.seat = null;
     }
+    if (cheat('freeze')) { this.susp = 0; this.canSee = false; this.activity = 'заморожен' + (this.kind === 'mom' ? 'а' : ''); this.animate(dt); return; }
     this.updateVision(dt);
     switch (this.state) {
       case 'task': this.updateTask(dt); break;
@@ -2163,7 +2332,7 @@ class Parent {
       case 'search': this.updateSearch(dt); break;
       case 'check': this.updateCheck(dt); break;
     }
-    if (this.state !== 'chase' && this.state !== 'caughtPose' && !game.hidden && game.state === 'playing' && roomAt(player.x, player.z) !== 'kid' && !DIFF.practice && player.level === 0) {
+    if (this.state !== 'chase' && this.state !== 'caughtPose' && !game.hidden && game.state === 'playing' && roomAt(player.x, player.z) !== 'kid' && !blind() && player.level === 0 && player.fy < 1.6) {
       const d = Math.hypot(player.x - this.x, player.z - this.z);
       if (d < .55) { this.susp = 1; this.startChase(); }
     }
@@ -2201,12 +2370,12 @@ class Parent {
       } else if (game.hidden === HIDES.kidWardrobe && game.decoy) { this.sayL('sleep', .6);
       } else if (game.decoy) {
         if (game.alarm > 0) this.say('Подушки под одеялом?! Ах ты хитрюга!', 1); else this.sayL('sleep', .6);
-      } else if (game.alarm <= 0 && !this.canSee) triggerAlarm(this);
+      } else if (game.alarm <= 0 && !this.canSee && !blind()) triggerAlarm(this);
       return;
     }
     if (spot.doors) { spot.openT = 1.6; }
     if (spot.meshes) spot.peekT = 1.6;
-    if (game.hidden === spot && !DIFF.practice) { caught(this, pick(LINES[this.kind].found)); return; }
+    if (game.hidden === spot && !blind()) { caught(this, pick(LINES[this.kind].found)); return; }
     if (this.speakCd <= 0) this.sayL('empty', .4);
   }
   updateVision(dt) {
@@ -2224,8 +2393,8 @@ class Parent {
   }
   checkSee() {
     if (game.hidden || game.state !== 'playing') return false;
-    if (roomAt(player.x, player.z) === 'kid' || player.level !== 0) return false; // в своей комнате (и в подвале) не видят
-    if (DIFF.practice) return false; // режим практики: родители тебя не видят
+    if (roomAt(player.x, player.z) === 'kid' || player.level !== 0 || player.fy > 2.6) return false; // в своей комнате (и в подвале) не видят
+    if (blind()) return false; // режим практики: родители тебя не видят
     const dx = player.x - this.x, dz = player.z - this.z, d = Math.hypot(dx, dz); this.dist = d;
     const room = ROOMS[roomAt(player.x, player.z)]; let light = room ? room.light : .65; if (game.flashlight) light = Math.max(light, 1.1);
     const range = 10.5 * DIFF.range * light * (this.sit > .5 ? .75 : 1) * (game.alarm > 0 ? 1.25 : 1) * (this.state === 'chase' ? 1.7 : 1) * (player.crouch ? .82 : 1);
@@ -2234,7 +2403,7 @@ class Parent {
     if (ang > (this.state === 'chase' ? 1.5 : .95) && d > 1.0) return false;
     const ey = this.eyeY(); _v1.set(this.x, ey, this.z);
     for (const ty of [player.h - .06, Math.max(.35, player.h * .5)]) {
-      _v2.set(player.x, ty, player.z).sub(_v1); const len = _v2.length(); _v2.normalize();
+      _v2.set(player.x, ty + player.fy, player.z).sub(_v1); const len = _v2.length(); _v2.normalize();
       _ray.set(_v1, _v2); _ray.far = len - .1; if (!_ray.intersectObjects(occluders, false).length) return true;
     }
     return false;
@@ -2254,7 +2423,7 @@ class Parent {
   }
   hear(x, z, r, kind) {
     if (this.state === 'chase' || this.state === 'caughtPose' || (game.state !== 'playing' && game.state !== 'pc' && game.state !== 'panel')) return;
-    if (DIFF.practice) return; // в практике родители на шум не идут
+    if (blind()) return; // в практике родители на шум не идут
     const d = Math.hypot(x - this.x, z - this.z); const walls = !segClear(this.x, this.z, x, z, 0, true);
     const eff = kind === 'music' ? r * (walls ? .75 : 1) : r * .55 * (walls ? .45 : 1) * (this.sit > .5 ? .6 : 1) * (game.alarm > 0 ? 1.2 : 1); // слышат хуже (кроме громкой музыки)
     if (d > eff) return;
@@ -2406,10 +2575,11 @@ function updateBalls(dt) {
 
 /* ============================ ВВОД ============================ */
 const canvas = renderer.domElement;
+function useIt() { if (game.hidden) unhide(); else if (currentIt) currentIt.act(); }
 addEventListener('keydown', e => {
   keysDown[e.code] = true;
   if (game.state !== 'playing') return;
-  if (e.code === 'KeyE') { if (game.hidden) unhide(); else if (currentIt) currentIt.act(); }
+  if (e.code === 'KeyE') useIt();
   if (e.code === 'KeyR' && !game.hidden && currentIt && currentIt.alt) currentIt.alt();
   if (e.code === 'KeyC' || e.code === 'ControlLeft') player.crouch = !player.crouch;
   if (e.code === 'KeyF' && false) { game.flashlight = !game.flashlight; flash.intensity = game.flashlight ? 14 : 0; sNoise({ dur: .03, freq: 3000, gain: .1 }); if (game.flashlight && !game.hints.flash) { game.hints.flash = 1; toast('Осторожно: с фонариком тебя легче заметить!'); } }
@@ -2425,14 +2595,14 @@ addEventListener('mousemove', e => {
   else { player.yaw -= e.movementX * k; player.pitch = clamp(player.pitch - e.movementY * k, -1.45, 1.45); }
 });
 addEventListener('mousedown', e => {
-  if (game.state !== 'playing') return;
+  if (game.state !== 'playing' || isTouch) return;
   if (document.pointerLockElement !== canvas) { canvas.requestPointerLock(); return; }
   if (e.button === 0) throwBall();
 });
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== canvas && game.state === 'playing' && !game.noPause) { game.state = 'paused'; $('pauseTitle').textContent = 'ПАУЗА'; $('pauseText').textContent = 'Нажми кнопку, чтобы продолжить'; $('resumeBtn').textContent = 'ПРОДОЛЖИТЬ'; $('pause').classList.remove('hidden'); if ('speechSynthesis' in window) speechSynthesis.pause(); }
+  if (document.pointerLockElement !== canvas && !game.noPause) pauseGame();
 });
-function lockAndPlay() { game.noPause = false; try { canvas.requestPointerLock(); } catch (e) { } }
+function lockAndPlay() { game.noPause = false; if (isTouch) return; try { canvas.requestPointerLock(); } catch (e) { } }
 $('resumeBtn').onclick = () => { if (game.state === 'ready') return beginPlay(); $('pause').classList.add('hidden'); game.state = 'playing'; clock.getDelta(); if ('speechSynthesis' in window) speechSynthesis.resume(); lockAndPlay(); };
 $('restartBtn2').onclick = () => { sessionStorage.setItem('pdr-auto', '1'); location.reload(); };
 $('againBtn').onclick = () => { if (game.watch) { location.reload(); return; } sessionStorage.setItem('pdr-auto', '1'); location.reload(); };
@@ -2447,7 +2617,12 @@ const ENDINGS = [
     steps: ['Возьми рюкзак у стола в детской.', 'Найди ключ от панели управления (синяя бирка «ПУ»): на второй тумбочке в спальне родителей, на полочке над унитазом в ванной или на кухне у разделочной доски.', 'Возьми зимние ботинки на полке в прихожей.', 'В ванной в полу есть маленький люк — нажми E и спустись в подвал.', 'Подойди к панели управления на стене подвала, открой её ключом и нажми «Открыть» у задней двери.', 'Поднимись в ванную и выйди через заднюю дверь на кухне (в северной стене). Мама может мыть там посуду — осторожно!'] },
 ];
 function gotEndings() { try { return JSON.parse(localStorage.getItem('pdr-endings') || '[]'); } catch (e) { return []; } }
+function refreshAdmin() { // true — панель открылась прямо сейчас
+  const was = adminOn; if (!was && ENDINGS.every(e => gotEndings().includes(e.id))) { adminOn = true; try { localStorage.setItem('pdr-admin-forever', '1'); } catch (e) { } }
+  for (const id of ['adminBtn', 'adminGameBtn']) $(id).classList.toggle('hidden', !adminOn); return adminOn && !was;
+}
 function openEndings() {
+  renderAdminGate();
   const got = gotEndings();
   $('endingsCount').textContent = `Пройдено: ${ENDINGS.filter(e => got.includes(e.id)).length} из ${ENDINGS.length}`;
   $('endingsList').innerHTML = ENDINGS.map(e => `<div class="ecard"><div class="eic">${e.icon}</div><h3>${e.name}</h3>
@@ -2481,19 +2656,20 @@ $('playBtn').onclick = startGame;
 function startGame() {
   $('menu').classList.add('hidden');
   audioInit(); if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume();
+  if (isTouch) { const el = document.documentElement; try { el.requestFullscreen && el.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => { }); } catch (e) { } }
   if (sessionStorage.getItem('pdr-skipcut')) { sessionStorage.removeItem('pdr-skipcut'); endCutscene(); }
   else startCutscene();
 }
 function beginPlay() {
   $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
-  game.state = 'playing'; game.t = 0; clock.getDelta(); lockAndPlay(); updateObjectives();
+  game.state = 'playing'; game.t = 0; clock.getDelta(); lockAndPlay(); updateObjectives(); if (cheat('key')) giveAll(); $('adminTag').classList.toggle('hidden', !anyCheat()); syncTouch();
   setTimeout(() => toast(DIFF.practice ? 'Режим практики: родители тебя не видят. Спокойно изучай дом!' : 'Мама закрыла дверь и выключила компьютер. Пора бежать к Макару и Егору!'), 600);
   setTimeout(() => toast('Подсказка: R у кровати — подложить подушки, будто ты уснул'), 5500);
 }
 
 /* ============================ HUD ============================ */
 let toastT = 0;
-function toast(t, dur = 3) { $('toast').innerHTML = t; $('toast').style.opacity = 1; toastT = dur; }
+function toast(t, dur = 3) { if (isTouch) t = t.replace(/ ?\((C|Shift|E|G|R)\)/g, '').replace('нажми R', 'нажми 🛏️').replace('R у кровати', '🛏️ у кровати'); $('toast').innerHTML = t; $('toast').style.opacity = 1; toastT = dur; }
 const TIPS = ['Присядь (C), чтобы двигаться тихо и прятаться за мебелью.', 'В своей комнате ты в безопасности — там тебе и положено быть.', 'Мама иногда заглядывает проверить, учишь ли ты уроки.', 'Тёмные половицы в коридоре скрипят!', 'Кот в коридоре мяукает, если пройти рядом стоя.', 'Брось мячик — родители пойдут проверить шум.', 'Папа смотрит футбол в гостиной, а входная дверь — в прихожей.', 'Не наступи на Лего!', 'Компьютер можно снова воткнуть в розетку. А пароль... может, в шкафчике наверху?', 'В Терминале на компьютере есть секретные команды — напиши /help.', 'В ванной есть маленький люк в подвал. Там — панель управления умным домом.', 'С панели в подвале можно выключить папе телевизор или позвонить в дверь!', 'Шкафы, ванна и шторы — хорошие укрытия.'];
 let tipI = 0, tipT = 0;
 let invKey = '';
@@ -2539,36 +2715,40 @@ function updateHUD(dt) {
 }
 
 /* ============================ ИГРОК ============================ */
-let currentIt = null;
+let currentIt = null, promptWas = '';
+const cellarThings = []; let cellarShown = false;
 const _ray2 = new THREE.Raycaster(); _ray2.far = 2.3;
 function updatePlayer(dt) {
+  if (cellarShown !== (player.level === -1)) { cellarShown = !cellarShown; for (const o of cellarThings) o.visible = cellarShown; }
   if (game.hidden) {
     const s = game.hidden; camera.position.set(s.cam.x, s.cam.y + Math.sin(game.t * 1.5) * .006, s.cam.z);
     camera.rotation.set(game.hidePitch, s.yaw + game.hideYaw, 0);
-    $('prompt').innerHTML = '<b>E</b> — вылезти'; currentIt = null; player.speed = 0; game.noise *= Math.pow(.2, dt);
+    player.fy = 0; $('prompt').innerHTML = isTouch ? '✋ вылезти' : '<b>E</b> — вылезти'; promptWas = null; currentIt = null; player.speed = 0; game.noise *= Math.pow(.2, dt);
     player.x = s.stand.x; player.z = s.stand.z; player.h = .6;
     return;
   }
-  const fw = (keysDown.KeyW || keysDown.ArrowUp ? 1 : 0) - (keysDown.KeyS || keysDown.ArrowDown ? 1 : 0);
-  const st = (keysDown.KeyD || keysDown.ArrowRight ? 1 : 0) - (keysDown.KeyA || keysDown.ArrowLeft ? 1 : 0);
+  const fw = (keysDown.KeyW || keysDown.ArrowUp ? 1 : 0) - (keysDown.KeyS || keysDown.ArrowDown ? 1 : 0) + TC.y;
+  const st = (keysDown.KeyD || keysDown.ArrowRight ? 1 : 0) - (keysDown.KeyA || keysDown.ArrowLeft ? 1 : 0) + TC.x;
   const sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
-  let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const dl = Math.hypot(dx, dz); if (dl > 0) { dx /= dl; dz /= dl; }
-  const wantRun = (keysDown.ShiftLeft || keysDown.ShiftRight) && fw > 0 && dl > 0;
+  let dx = -sy * fw + cy * st, dz = -cy * fw - sy * st; const dl = Math.hypot(dx, dz); if (dl > 1) { dx /= dl; dz /= dl; }
+  const wantRun = (keysDown.ShiftLeft || keysDown.ShiftRight || TC.run) && fw > 0 && dl > 0;
   if (wantRun && player.crouch) player.crouch = false;
   player.running = wantRun && !player.crouch; // бегать можно без ограничений
-  const spd = player.crouch ? 1.25 : player.running ? 4.6 : 2.4;
+  const spd = player.crouch ? 1.25 : player.running ? 4.6 : 2.4, boost = cheat('fast') ? 2 : 1;
   player.stamina = clamp(player.stamina + (player.running ? -.22 : .14) * dt, 0, 1);
-  const acc = Math.min(1, dt * 11); player.vx = lerp(player.vx, dx * spd, acc); player.vz = lerp(player.vz, dz * spd, acc);
-  const p = { x: player.x + player.vx * dt, z: player.z + player.vz * dt }; if (player.level === -1) cellarCollide(p); else collideCircle(p, .25);
+  const acc = Math.min(1, dt * 11); player.vx = lerp(player.vx, dx * spd * boost, acc); player.vz = lerp(player.vz, dz * spd * boost, acc);
+  const p = { x: player.x, z: player.z }, steps = Math.max(1, Math.ceil(Math.hypot(player.vx, player.vz) * dt / .12)); // маленькими шагами, чтобы на турбо не пролететь сквозь стену
+  for (let i = 0; i < steps; i++) { p.x += player.vx * dt / steps; p.z += player.vz * dt / steps; if (player.level === -1) cellarCollide(p); else { collideCircle(p, .25, player.fy); spawnCollide(p); } }
+  p.x = clamp(p.x, -14, 34); p.z = Math.max(p.z, -14); flyTick(dt);
   player.x = p.x; player.z = p.z;
   player.speed = Math.hypot(player.vx, player.vz);
-  player.h = lerp(player.h, player.crouch ? .72 : 1.25, Math.min(1, dt * 9));
+  player.h = lerp(player.h, (player.crouch ? .72 : 1.25) * Math.min(TUNE.body, 1.5), Math.min(1, dt * 9)); // ростом под потолок, не выше
   player.bob += player.speed * dt * (player.running ? 2.6 : 3.2);
   const by = Math.sin(player.bob * 2) * .028 * clamp(player.speed / 2.4, 0, 1.4), bx = Math.cos(player.bob) * .02 * clamp(player.speed / 2.4, 0, 1.4);
-  camera.position.set(player.x + cy * bx, player.h + by + (player.level === -1 ? C_Y : roomAt(player.x, player.z) === 'outside' ? -.1 : 0), player.z - sy * bx);
+  camera.position.set(player.x + cy * bx, player.h + by + player.fy + (player.level === -1 ? C_Y : roomAt(player.x, player.z) === 'outside' ? -.1 : 0), player.z - sy * bx);
   camera.rotation.set(player.pitch, player.yaw, Math.sin(player.bob) * .006 * player.speed);
   // шаги
-  player.stepAcc += player.speed * dt;
+  player.stepAcc = player.fy > .15 && player.vy !== 0 || cheat('fly') && player.fy > .15 ? 0 : player.stepAcc + player.speed * dt;
   const stepLen = player.running ? .8 : player.crouch ? .5 : .62;
   if (player.stepAcc > stepLen && player.speed > .3) {
     player.stepAcc = 0; const k = player.running ? 1 : player.crouch ? .1 : .45; sfx.step(k);
@@ -2576,7 +2756,7 @@ function updatePlayer(dt) {
   }
   game.noise *= Math.pow(.25, dt);
   // ловушки
-  if (player.speed > .3 && player.level === 0) {
+  if (player.speed > .3 && player.level === 0 && player.fy < .3) {
     for (const l of legoTraps) if (l.active && !player.crouch && Math.hypot(l.x - player.x, l.z - player.z) < .3) {
       l.active = false; l.g.position.x += .3; l.g.rotation.y += 2; sfx.ouch(); speak('bron', 'Ай!'); toast('АЙ! Наступил на Лего! 😖'); makeNoise(player.x, player.z, 6.5, 'lego');
     }
@@ -2596,11 +2776,11 @@ function updatePlayer(dt) {
   const hits = _ray2.intersectObjects([...its, ...wallMeshes, ceil, cellarCeil], true);
   currentIt = null;
   if (hits.length && hits[0].object.userData.it && hits[0].object.userData.it.active) currentIt = hits[0].object.userData.it;
-  const lbl = currentIt ? currentIt.label() : ''; $('prompt').innerHTML = lbl;
+  let lbl = currentIt ? currentIt.label() : ''; if (isTouch) lbl = lbl.replace(/<b>E<\/b> — /, '✋ ').replace(/<b>R<\/b> — /, '🛏️ '); if (lbl !== promptWas) $('prompt').innerHTML = promptWas = lbl;
   if (currentIt && !lbl) currentIt = null;
   // победа
   if (player.z > 24.4) win();
-  if (panelState.doorOpen && player.level === 0 && player.z < -.55 && player.x > 11.4 && player.x < 13.1) {
+  if (panelState.doorOpen && player.level === 0 && player.fy < 1.5 && player.z < -.55 && player.x > 11.4 && player.x < 13.1) {
     if (inv.backpack && inv.sneakers) houseEscape(); else { player.z = .4; player.vz = 0; toast(!inv.backpack ? 'Сначала возьми рюкзак!' : 'Босиком в сугроб?! Найди зимние ботинки!'); }
   }
   if (!game.hints.outside && player.z > 13.4) { game.hints.outside = 1; toast('Ты на улице! Беги к калитке! 🌙'); }
@@ -2676,7 +2856,7 @@ function updateWorld(dt) {
 const clock = new THREE.Clock();
 function loop() {
   requestAnimationFrame(loop);
-  const dt = Math.min(clock.getDelta(), .05);
+  const raw = clock.getDelta(); let dt = Math.min(raw, .05); if (game.state === 'playing') { perfTick(raw); dt *= TUNE.speed; }
   if (game.state === 'playing') {
     updatePlayer(dt); for (const p of parents) p.update(dt); updateBalls(dt); updateWorld(dt); pcMusicTick(dt); updateHUD(dt);
   } else if (game.state === 'caught') {
@@ -2776,6 +2956,7 @@ function showEnd(won) {
     } else
     $('endText').innerHTML = (game.caughtBy.kind === 'mom' ? 'Мама' : 'Папа') + ' поймал' + (game.caughtBy.kind === 'mom' ? 'а' : '') + ' тебя.<br>' + pick(['Марш учить уроки! И никакого компьютера неделю!', 'Сначала исправишь двойку — потом горка!', 'Неделя без компьютера и сладкого!', 'Завтра идём в школу вместе с папой. К Марье Ивановне.']);
   }
+  if (!game.watch && refreshAdmin()) $('endText').innerHTML += '<br><b style="color:#7fb8ff">🔧 Все концовки пройдены! Теперь у тебя есть админ-панель. Навсегда! Она в меню.</b>';
   const stars = won ? (game.spotted === 0 ? '⭐⭐⭐' : game.spotted < 3 ? '⭐⭐' : '⭐') : '';
   $('againBtn').textContent = game.watch ? 'В МЕНЮ' : 'ЕЩЁ РАЗ';
   $('endStats').innerHTML = `Время: ${mm}:${ss} &nbsp;·&nbsp; Конфеты: ${game.candies}/${candyTotal} &nbsp;·&nbsp; Тебя замечали: ${game.spotted} раз` + (won ? `<br>Оценка: ${stars} &nbsp;·&nbsp; Сложность: ${DIFF.label}` : '') + `<br><span style="opacity:.7">Ключи были ${keySpot.where}</span>`;
@@ -2838,7 +3019,7 @@ const garland = [];
 for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.ShapeGeometry(starShape(rand(.06, .1))), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })); m.position.set(2.7 + i * .27, 1.5 + (i % 2) * .3, .02); scene.add(m); }
 // падающий снег (на GPU, внутри дома не идёт)
 const snowFall = (() => {
-  const N = 6000, pos = new Float32Array(N * 3), seed = new Float32Array(N);
+  const N = isTouch ? 2200 : 6000, pos = new Float32Array(N * 3), seed = new Float32Array(N);
   for (let i = 0; i < N; i++) { pos[i * 3] = rand(-30, 30); pos[i * 3 + 1] = rand(0, 22); pos[i * 3 + 2] = rand(-30, 30); seed[i] = Math.random(); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('seed', new THREE.BufferAttribute(seed, 1));
   const mat = new THREE.ShaderMaterial({
@@ -3402,7 +3583,7 @@ const A = {
 // Видео записано из настоящей игры (ключ → дверь → калитка) и лежит в bron_video.js как data-URL,
 // поэтому работает и при открытии файла двойным кликом.
 const pcVideo = document.createElement('video'); pcVideo.muted = true; pcVideo.loop = false; pcVideo.playsInline = true; pcVideo.preload = 'auto';
-if (window.BRON_VIDEO) pcVideo.src = window.BRON_VIDEO;
+if (window.BRON_VIDEO) pcVideo.src = window.BRON_VIDEO; else window.__bronReady = () => { pcVideo.src = window.BRON_VIDEO; }; // видео большое — игра его не ждёт
 const pcVideoTex = new THREE.VideoTexture(pcVideo); pcVideoTex.colorSpace = THREE.SRGBColorSpace;
 function pcScreen(mode) { // 'title' | 'game' | 'off'
   const m = window.__pcScr.material;
@@ -3671,7 +3852,249 @@ addEventListener('keydown', e => { if (game.state === 'pc' && e.code === 'Escape
   }
 }
 
+/* ============================ АДМИН-ПАНЕЛЬ ============================ */
+// Открывается, когда пройдены все концовки, и остаётся навсегда (сброс концовок её не забирает)
+function syncCheats() { document.querySelectorAll('#cheats button').forEach(b => b.setAttribute('aria-pressed', !!CHEATS[b.dataset.c])); }
+function saveCheats() { try { localStorage.setItem('pdr-admin', JSON.stringify(CHEATS)); } catch (e) { } $('adminTag').classList.toggle('hidden', !anyCheat()); syncTouch(); }
+function renderAdminGate() {
+  const n = ENDINGS.filter(e => gotEndings().includes(e.id)).length, open = refreshAdmin() || adminOn, g = $('adminGate');
+  g.className = 'admin-gate' + (open ? ' open' : '');
+  g.innerHTML = open ? '<p>Админ-панель твоя навсегда.</p><button type="button" id="adminGateBtn">Открыть админ-панель</button>'
+    : `<p>Пройди все ${ENDINGS.length} концовки, чтобы получить админ-панель. Осталось: ${ENDINGS.length - n}.</p><div class="bar"><i style="width:${n / ENDINGS.length * 100}%"></i></div>`;
+  if (open) $('adminGateBtn').onclick = () => showAdmin('endingsScreen');
+}
+let adminFrom = 'menu';
+function showAdmin(from) { if (!adminOn) return; syncCheats(); adminFrom = from; $(from).classList.add('hidden'); $('adminScreen').classList.remove('hidden'); $('adminReset').textContent = 'Сбросить концовки'; }
+$('adminBtn').onclick = () => showAdmin('menu');
+$('adminBack').onclick = () => { $('adminScreen').classList.add('hidden'); if (adminFrom === 'endingsScreen') openEndings(); else $('menu').classList.remove('hidden'); };
+$('adminOff').onclick = () => { for (const k in CHEATS) CHEATS[k] = false; saveCheats(); syncCheats(); };
+$('adminPlay').onclick = () => { $('adminScreen').classList.add('hidden'); startGame(); };
+$('adminReset').onclick = e => { // второе нажатие — подтверждение
+  const b = e.currentTarget; if (b.textContent === 'Сбросить концовки') { b.textContent = 'Точно сбросить?'; return; }
+  try { localStorage.removeItem('pdr-endings'); } catch (x) { } b.textContent = 'Сброшено. Панель осталась';
+};
+$('cheats').onclick = e => { const b = e.target.closest('button'); if (!b) return; CHEATS[b.dataset.c] = !CHEATS[b.dataset.c]; saveCheats(); syncCheats(); };
+
+// --- вещи сразу в инвентаре ---
+function giveAll() { Object.assign(inv, { backpack: true, sneakers: true, keys: true, panelKey: true }); for (const o of [backpack, sneakers, keys, panelKey]) o.visible = false; updateObjectives(); renderInv(); }
+function calmParents() { for (const p of parents) { p.susp = 0; p.canSee = false; if (p.state !== 'task' && p.state !== 'caughtPose') p.resumeTask(); } game.alarm = 0; }
+
+// --- спавн объектов ---
+const spawned = [];
+const fab = (a, t = .3) => texMat(texFabric(a), t);
+const figure = o => { const h = makeHuman(o); h.ind.visible = false; return h.g; };
+function bringItem(obj, have) { if (have) return 'Это уже у тебя в инвентаре.'; return { move: obj }; }
+const SPAWNABLE = [
+  ['Вещи', 'Рюкзак', () => bringItem(backpack, inv.backpack)], ['Вещи', 'Зимние ботинки', () => bringItem(sneakers, inv.sneakers)],
+  ['Вещи', 'Ключи от двери', () => bringItem(keys, inv.keys)], ['Вещи', 'Ключ от панели', () => bringItem(panelKey, inv.panelKey)],
+  ['Вещи', 'Мячики (5 штук)', () => { game.balls += 5; renderInv(); return 'Пять мячиков уже у тебя.'; }],
+  ['Персонажи', 'Вторая мама', () => figure({ kind: 'mom', skin: '#f3c9a5', hair: '#7a3e1c', top: '#e07aa8', bottom: '#e07aa8', shoes: '#ffd1e0', pompom: '#ffffff' })],
+  ['Персонажи', 'Второй папа', () => figure({ kind: 'dad', skin: '#eabf98', hair: '#3a2a1e', top: '#3f6fb0', bottom: '#55555e', shoes: '#5a3a22', scale: 1.04 })],
+  ['Персонажи', 'Макар', () => figure({ kind: 'kid', skin: '#f1c9a0', hair: '#3a2210', top: '#2fa84a', bottom: '#2a3a6a', shoes: '#333333', winter: '#d23b2f', scarf: '#ffd84d', scale: .68 })],
+  ['Персонажи', 'Егор', () => figure({ kind: 'kid', skin: '#f3d0b0', hair: '#1a1008', top: '#2f6fd2', bottom: '#333344', shoes: '#333333', winter: '#ffd84d', scarf: '#d23b2f', scale: .66 })],
+  ['Мебель', 'Стул', () => makeChair(M.woodMid, M.woodMid)], ['Мебель', 'Кресло', () => makeArmchair(fab('#8a5a3a'), fab('#a0704a'))],
+  ['Мебель', 'Диван', () => makeSofa(2.2, .9, fab('#4b5d78'), fab('#5a6e8c'), [fab('#e8b33a'), fab('#c23a3a')])], ['Мебель', 'Стол', () => makeTable(1.2, .7, .76, M.woodLight)],
+  ['Мебель', 'Шкаф', () => makeWardrobe(1.2, 2, .6, std('#bfe0f5', .55)).g], ['Мебель', 'Книжная полка', () => makeBookshelf(1.2, 1.8, .3, M.woodDark, 5)],
+  ['Мебель', 'Тумбочка', () => makeNightstand(.45, .5, .4, M.woodLight)], ['Мебель', 'Цветок', () => makePlant(1.1)],
+  ['Двор', 'Ёлка', () => makeFir(.5)], ['Двор', 'Берёза', () => makeBirch(.4)], ['Двор', 'Машина', () => makeCar('#c23a3a')],
+  ['Двор', 'Снеговик', () => {
+    const g = new THREE.Group(); Sph(g, .36, snowMat, 0, .33, 0); Sph(g, .26, snowMat, 0, .86, 0); Sph(g, .19, snowMat, 0, 1.24, 0);
+    const n = new THREE.Mesh(new THREE.ConeGeometry(.035, .2, 10), std('#ff8a2a', .6)); n.rotation.x = Math.PI / 2; n.position.set(0, 1.24, .26); g.add(n);
+    for (const s of [-1, 1]) Sph(g, .022, M.black, s * .07, 1.3, .17); for (const y of [.76, .88, 1.0]) Sph(g, .022, M.black, 0, y, .25);
+    Cyl(g, .15, .13, .2, M.red, 0, 1.38, 0); return g;
+  }],
+];
+function groundAt() { return player.level === -1 ? C_Y : roofAt(player.x, player.z, player.fy) || (roomAt(player.x, player.z) === 'outside' ? -.12 : 0); }
+function spawnObject(i) {
+  if (game.hidden) return 'Сначала вылези из укрытия.';
+  const [, name, make] = SPAWNABLE[i], r = make(); if (typeof r === 'string') return r;
+  const item = r.move, o = item || r; scene.add(o); o.rotation.set(0, item ? 0 : Math.round(player.yaw / (Math.PI / 2)) * Math.PI / 2, 0); o.position.set(0, 0, 0); o.updateMatrixWorld(true);
+  const b = new THREE.Box3().setFromObject(o), rad = item ? .15 : Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2;
+  const dir = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)); // не дальше стены
+  const hit = new THREE.Raycaster(new THREE.Vector3(player.x, groundAt() + .5, player.z), dir, 0, 12).intersectObjects(wallMeshes, false)[0];
+  const d = clamp(rad + (item ? .7 : .9), .5, hit ? Math.max(.5, hit.distance - rad - .05) : 99);
+  o.position.set(player.x + dir.x * d, groundAt() + (item ? .03 : 0), player.z + dir.z * d); o.visible = true; renderer.shadowMap.needsUpdate = true;
+  if (!item) {
+    const box = new THREE.Box3().setFromObject(o);
+    spawned.push({ o, name, c: { minX: box.min.x, maxX: box.max.x, minZ: box.min.z, maxZ: box.max.z, minY: box.min.y, maxY: box.max.y, active: player.level === 0, live: false } });
+  }
+  return `Создано: ${name}. Смотри прямо перед собой.`;
+}
+function despawn(s) { scene.remove(s.o); renderer.shadowMap.needsUpdate = true; }
+function clearSpawns() { const n = spawned.length; while (spawned.length) despawn(spawned.pop()); return n ? `Убрано созданных предметов: ${n}.` : 'Ты ещё ничего не создал.'; }
+function spawnCollide(p) { // созданные вещи твёрдые, но только когда ты из них вышел
+  for (const s of spawned) {
+    const c = s.c, inside = p.x > c.minX - .25 && p.x < c.maxX + .25 && p.z > c.minZ - .25 && p.z < c.maxZ + .25;
+    if (!c.live) { if (!inside) c.live = true; continue; }
+    if (inside && c.minY < player.fy + 1.2) collideCircle(p, .25, player.fy, [c]);
+  }
+}
+
+// --- полёт ---
+function roofAt(x, z, fy) { return player.level === 0 && fy > 2.6 && x > -.6 && x < 20.6 && z > -.9 && z < 13.9 ? 5.3 - Math.abs(z - 6.5) * .324 : 0; }
+function flyTick(dt) {
+  if (player.level !== 0) { player.fy = 0; player.vy = 0; return; }
+  const floor = roofAt(player.x, player.z, player.fy), on = cheat('fly');
+  const up = on && (keysDown.Space || TC.up), dn = on && (keysDown.KeyX || TC.down);
+  if (up) player.landing = false;
+  if (on && !player.landing) player.vy = lerp(player.vy, (up ? 3.2 : 0) - (dn ? 3.2 : 0), Math.min(1, dt * 8));
+  else player.vy = Math.max(player.vy - 9.8 * dt, -5);
+  player.fy += player.vy * dt;
+  const inside = !floor && roomAt(player.x, player.z) !== 'outside', top = inside ? Math.max(0, H - .25 - player.h) : 14;
+  if (player.fy > top) { player.fy = top; player.vy = Math.min(0, player.vy); }
+  if (player.fy <= floor) { player.fy = floor; player.vy = 0; }
+}
+
+// --- панель прямо во время игры: P или логотип ---
+const AP_TOGGLES = [['fly', 'Режим полёта'], ['par', 'Родители активны'], ['ghost', 'Невидимка'], ['god', 'Неуловимый'], ['fast', 'Турбо'], ['key', 'Вещи в кармане']];
+$('apToggles').innerHTML = AP_TOGGLES.map(([k, t]) => `<div class="ap-tog"><span>${t}</span><button type="button" data-c="${k}" aria-label="${t}"></button></div>`).join('');
+function syncApToggles() { document.querySelectorAll('#apToggles button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === 'par' ? !CHEATS.freeze : !!CHEATS[b.dataset.c])); }
+const ORDERS = [
+  [['dishes', 'Мыть посуду'], ['laundry', 'Складывать бельё'], ['bath', 'Пойти в ванную'], ['tv', 'Пойти в гостиную'], ['hallwin', 'Пойти к зеркалу'], ['kidcheck', 'Проверить детскую'], ['come', 'Подойти ко мне']],
+  [['sofa', 'Смотреть футбол'], ['fridge', 'Пойти к холодильнику'], ['bath', 'Пойти в ванную'], ['window', 'Смотреть в окно'], ['door', 'Проверить входную дверь'], ['come', 'Подойти ко мне']],
+];
+ORDERS.forEach((o, i) => $('orders' + i).innerHTML = o.map(([k, t]) => `<option value="${k}">${t}</option>`).join(''));
+$('apSpawn').innerHTML = SPAWNABLE.map((d, i) => `<option value="${i}">${d[1]}</option>`).join('');
+$('spawnList').innerHTML = ['Вещи', 'Персонажи', 'Мебель', 'Двор'].map(c => `<div class="spawn-cat"><span class="label">${c}</span><div class="spawn-grid">${SPAWNABLE.map((d, i) => d[0] === c ? `<button type="button" data-i="${i}">${d[1]}</button>` : '').join('')}</div></div>`).join('');
+function orderParent(i, k) {
+  const p = parents[i];
+  if (CHEATS.freeze) return 'Родители заморожены. Включи «Родители активны».';
+  if (k === 'come' && (player.level !== 0 || player.fy > 1.5)) return 'Сюда родители не доберутся.';
+  const t = k === 'come' ? { id: 'come', pt: [player.x, player.z], yaw: player.yaw, dur: [4, 5], anim: 'idle', text: 'рядом с тобой', walkText: 'идёт к тебе' } : (i ? DAD_TASKS : MOM_TASKS)[k];
+  p.susp = 0; if (p.seat) p.sitTarget = 0; p.task = t; p.lastTaskId = t.id; p.state = 'task'; p.phase = 'walk'; p.goTo(t.pt[0], t.pt[1]);
+}
+$('adminGame').onclick = e => {
+  const t = e.target.closest('#apToggles button');
+  if (t) {
+    const k = t.dataset.c === 'par' ? 'freeze' : t.dataset.c; CHEATS[k] = !CHEATS[k]; saveCheats(); syncCheats(); syncApToggles();
+    if (k === 'key' && CHEATS.key) giveAll(); if ((k === 'ghost' || k === 'freeze') && CHEATS[k]) calmParents(); return;
+  }
+  if (e.target.closest('#apClear')) { $('orderNote').textContent = clearSpawns(); return; }
+  if (e.target.closest('#apCreate')) { $('orderNote').textContent = spawnObject(+$('apSpawn').value); return; }
+  const o = e.target.closest('button[data-who]'); if (!o) return;
+  const i = +o.dataset.who, sel = $('orders' + i);
+  $('orderNote').textContent = orderParent(i, sel.value) || `${parents[i].name}: «${sel.options[sel.selectedIndex].text.toLowerCase()}». Продолжи игру, чтобы увидеть.`;
+};
+for (const [id, k] of [['apBody', 'body'], ['apPar', 'par'], ['apSpeed', 'speed']]) $(id).oninput = e => { TUNE[k] = +e.target.value; if (k === 'par') for (const p of parents) p.md.g.scale.setScalar((p.kind === 'dad' ? 1.04 : 1) * TUNE.par); };
+function openOver(id) {
+  if (!adminOn || (game.state !== 'playing' && game.state !== 'paused')) return false;
+  game.state = 'adminPause'; if (document.pointerLockElement) document.exitPointerLock(); for (const k in keysDown) keysDown[k] = false; TC.reset();
+  $('pause').classList.add('hidden'); $('hud').classList.add('hidden'); $(id).classList.remove('hidden'); return true;
+}
+function closeOver() {
+  if (game.state !== 'adminPause') return; for (const id of ['adminGame', 'spawnMenu']) $(id).classList.add('hidden');
+  $('hud').classList.remove('hidden'); game.state = 'playing'; clock.getDelta(); if ('speechSynthesis' in window) speechSynthesis.resume(); lockAndPlay();
+}
+function openAdminGame() { if (openOver('adminGame')) { syncApToggles(); $('orderNote').textContent = ''; } }
+function openSpawn() { if (cheat('spawn')) openOver('spawnMenu'); }
+$('adminResume').onclick = $('spawnClose').onclick = closeOver;
+$('spawnList').onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; closeOver(); toast(spawnObject(+b.dataset.i)); };
+$('spawnUndo').onclick = e => { const s = spawned.pop(); if (s) despawn(s); closeOver(); toast(s ? `Убрано: ${s.name}` : 'Ты ещё ничего не создал.'); };
+$('spawnClear').onclick = () => { closeOver(); toast(clearSpawns()); };
+$('adminGameBtn').onmousedown = e => e.stopPropagation();
+$('adminGameBtn').onclick = $('pauseAdmin').onclick = openAdminGame;
+addEventListener('keydown', e => {
+  if (e.repeat) return;
+  if (game.state === 'adminPause') { if (['Escape', 'KeyP'].includes(e.code) || (e.code === 'KeyB' && !$('spawnMenu').classList.contains('hidden'))) { e.preventDefault(); closeOver(); } return; }
+  if (e.code === 'KeyP' && (game.state === 'playing' || game.state === 'paused')) openAdminGame();
+  else if (game.state === 'playing' && e.code === 'KeyB') openSpawn();
+  else if (game.state === 'playing' && e.code === 'KeyL' && cheat('fly')) player.landing = true;
+});
+
+/* ============================ ТЕЛЕФОН ============================ */
+// слева джойстик, справа — смотреть по сторонам и кнопки
+function syncTouch() {
+  if (!isTouch) return; const f = cheat('fly'); for (const id of ['tUp', 'tDown', 'tLand']) $(id).classList.toggle('hidden', !f);
+  $('tSpawn').classList.toggle('hidden', !cheat('spawn'));
+}
+function pauseGame() {
+  if (game.state !== 'playing') return; game.state = 'paused'; TC.reset(); $('pauseTitle').textContent = 'ПАУЗА'; $('pauseText').textContent = 'Нажми кнопку, чтобы продолжить'; $('resumeBtn').textContent = 'ПРОДОЛЖИТЬ';
+  $('pause').classList.remove('hidden'); $('pauseAdmin').classList.toggle('hidden', !adminOn); if ('speechSynthesis' in window) speechSynthesis.pause();
+}
+if (isTouch) {
+  const knob = $('joy').firstElementChild; let jid = null, lid = null, ox = 0, oy = 0, lx = 0, ly = 0, sx = 0, sy = 0;
+  TC.reset = () => { jid = lid = null; TC.x = TC.y = 0; TC.up = TC.down = false; knob.style.transform = ''; };
+  const joy = e => { let x = (e.clientX - ox) / 48, y = (e.clientY - oy) / 48; const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } TC.x = l < .15 ? 0 : x; TC.y = l < .15 ? 0 : -y; knob.style.transform = `translate(${x * 38}px,${y * 38}px)`; };
+  canvas.addEventListener('pointerdown', e => {
+    e.preventDefault(); if (game.state !== 'playing') return; const r = $('joy').getBoundingClientRect();
+    if (jid === null && e.clientX < innerWidth * .42 && e.clientY > r.top - 60) { jid = e.pointerId; ox = r.left + r.width / 2; oy = r.top + r.height / 2; if (Math.hypot(e.clientX - ox, e.clientY - oy) > 75) { ox = e.clientX; oy = e.clientY; } joy(e); }
+    else if (lid === null) { lid = e.pointerId; lx = sx = e.clientX; ly = sy = e.clientY; }
+  });
+  addEventListener('pointermove', e => {
+    if (e.pointerId === jid) return joy(e); if (e.pointerId !== lid || game.state !== 'playing') return;
+    const k = .0052, dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+    if (game.hidden) { game.hideYaw = clamp(game.hideYaw - dx * k, -1.1, 1.1); game.hidePitch = clamp(game.hidePitch - dy * k, -.7, .6); }
+    else { player.yaw -= dx * k; player.pitch = clamp(player.pitch - dy * k, -1.45, 1.45); }
+  });
+  const end = e => { if (e.pointerId === jid) { jid = null; TC.x = TC.y = 0; knob.style.transform = ''; } if (e.pointerId === lid) lid = null; };
+  addEventListener('pointerup', end); addEventListener('pointercancel', end);
+  const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (game.state === 'playing') f(e); });
+  tap('tAct', useIt); tap('prompt', useIt); tap('tAlt', () => { if (!game.hidden && currentIt && currentIt.alt) currentIt.alt(); }); tap('tBall', throwBall); tap('tSpawn', openSpawn);
+  tap('tRun', () => { TC.run = !TC.run; $('tRun').classList.toggle('on', TC.run); if (TC.run) player.crouch = false; });
+  tap('tCrouch', () => { player.crouch = !player.crouch; if (player.crouch) { TC.run = false; $('tRun').classList.remove('on'); } });
+  tap('tLand', () => { player.landing = true; }); tap('tPause', pauseGame); tap('objectives', () => $('objectives').classList.toggle('mini'));
+  for (const [id, k] of [['tUp', 'up'], ['tDown', 'down']]) { tap(id, () => { TC[k] = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => { TC[k] = false; }); }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+  for (const ev of ['gesturestart', 'contextmenu']) document.addEventListener(ev, e => e.preventDefault());
+  $('skipBtn').textContent = 'Пропустить ⏭'; $('macClose').textContent = '✕ Встать из-за компьютера';
+  document.querySelector('#cheats .kbd').textContent = 'Кнопки ⬆️ ⬇️ и 🛬 на экране'; document.querySelector('#cheats .kbd2').textContent = 'В игре: кнопка 📦';
+  document.querySelector('.controls').innerHTML = '<b>Слева</b><span>джойстик — ходить</span><b>Справа</b><span>веди пальцем — смотреть</span><b>✋</b><span>взять / открыть / спрятаться</span><b>🏃 🧎</b><span>бежать (громко!) / присесть (тихо)</span><b>⚽ 🛏️</b><span>бросить мячик / подложить подушки</span>';
+  setInterval(() => { // подсветка кнопок и чёткость картинки под скорость телефона
+    $('tAct').classList.toggle('hot', !!currentIt || !!game.hidden); $('tCrouch').classList.toggle('on', player.crouch); $('tAlt').classList.toggle('hidden', !(currentIt && currentIt.alt && !game.decoy));
+  }, 150);
+}
+let perfN = 0, perfT = 0, perfR = renderer.getPixelRatio();
+function perfTick(raw) { // если кадров мало — чуть уменьшаем чёткость
+  if (!isTouch || raw > .3) return; perfN++; perfT += raw; if (perfT < 2.5) return;
+  const fps = perfN / perfT; perfN = perfT = 0; if (fps < 40 && perfR > .75) { perfR = Math.max(.75, perfR * .85); renderer.setPixelRatio(perfR); snowFall.uniforms.uPR.value = perfR; }
+}
+
+/* ============================ СКЛЕЙКА НЕПОДВИЖНЫХ ДЕТАЛЕЙ ============================ */
+// Тысячи мелких деталей дома объединяются в несколько больших — игра идёт намного быстрее.
+// Исходные меши остаются в памяти для лучей (взгляд родителей, стены), просто не рисуются.
+const BAKED = [];
+function bakeStatic(root, dyn) {
+  const buckets = new Map(), c = new THREE.Vector3(), nm = new THREE.Matrix3(), v = new THREE.Vector3(), col = new THREE.Color(); root.updateMatrixWorld(true);
+  const plain = m => m.type === 'MeshStandardMaterial' && !m.map && !m.bumpMap && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.alphaMap && !m.emissiveMap && !m.envMap && !m.vertexColors && m.emissive.getHex() === 0;
+  const walk = o => {
+    if (dyn.has(o) || (o !== root && !o.visible) || o.userData.it) return; for (const ch of [...o.children]) walk(ch);
+    if (o === root || !o.isMesh || o.isInstancedMesh || o.children.length || Array.isArray(o.material) || o.renderOrder) return;
+    const m = o.material, g = o.geometry; if (m.transparent || Object.hasOwn(m, 'onBeforeCompile') || m.isShaderMaterial || m.vertexColors || !g.attributes.normal || g.attributes.position.count > 6000) return;
+    if (!g.boundingSphere) g.computeBoundingSphere(); c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); const rm = roomAt(c.x, c.z);
+    const cell = c.y < -.15 && rm !== 'outside' ? 'cel' : rm !== 'outside' && c.y < H + .1 ? rm : Math.floor(c.x / 14) + '_' + Math.floor(c.z / 14), p = plain(m);
+    const k = [cell, p ? `s${Math.round(m.roughness * 8)}_${Math.round(m.metalness * 5)}_${m.side}_${m.flatShading}` : m.uuid, o.castShadow, o.receiveShadow].join('|');
+    if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(o);
+  };
+  walk(root);
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue; const m0 = list[0].material, p = plain(m0); let nv = 0, ni = 0;
+    for (const o of list) { const g = o.geometry; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = p ? null : new Float32Array(nv * 2), C = p ? new Float32Array(nv * 3) : null, I = new Uint32Array(ni); let a = 0, b = 0;
+    for (const o of list) {
+      const g = o.geometry, gp = g.attributes.position, gn = g.attributes.normal, gu = g.attributes.uv, n = gp.count, mw = o.matrixWorld, flip = mw.determinant() < 0; nm.getNormalMatrix(mw); if (p) col.copy(o.material.color);
+      for (let i = 0; i < n; i++) {
+        v.fromBufferAttribute(gp, i).applyMatrix4(mw).toArray(P, (a + i) * 3); v.fromBufferAttribute(gn, i).applyMatrix3(nm).normalize().toArray(N, (a + i) * 3);
+        if (U && gu) { U[(a + i) * 2] = gu.getX(i); U[(a + i) * 2 + 1] = gu.getY(i); } if (C) col.toArray(C, (a + i) * 3);
+      }
+      const L = g.index ? g.index.count : n; for (let i = 0; i < L; i += 3) for (let j = 0; j < 3; j++) { const q = i + (flip && j ? 3 - j : j); I[b++] = a + (g.index ? g.index.getX(q) : q); }
+      a += n;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (U) g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); if (C) g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+    let mat = m0; if (p) { mat = m0.clone(); mat.color.set(0xffffff); mat.vertexColors = true; }
+    const mesh = new THREE.Mesh(g, mat); mesh.castShadow = list[0].castShadow; mesh.receiveShadow = list[0].receiveShadow; mesh.matrixAutoUpdate = false; root.add(mesh);
+    for (const o of list) { BAKED.push(o); o.parent.children.splice(o.parent.children.indexOf(o), 1); } // parent остаётся — лучам нужны координаты
+  }
+}
+
 /* ============================ СТАРТ ============================ */
+{
+  const W = window, dyn = new Set([SETS, camera, sky, cat, frontDoor, kidDoor, backDoor, panelBox, backpack, sneakers, keys, panelKey, momPhone, cab, pcPlug, pcCord, noteMesh, W.__mobile, W.__hatch, W.__cursor, W.__pcScr, W.__clock, ...(W.__aq ? W.__aq.userData.fish.map(f => f.f) : []), ...parents.map(p => p.md.g), ...W.__friends.map(f => f.g), ...legoTraps.map(l => l.g), ...roomDoors.map(d => d.hinge)]);
+  for (const k in HIDES) { for (const m of HIDES[k].meshes) dyn.add(m); if (HIDES[k].doors) for (const d of HIDES[k].doors) dyn.add(d.pv); }
+  bakeStatic(scene, dyn); bakeStatic(SETS, new Set([toiletSash, bronPaper, ...Object.values(A).map(a => a.md.g)]));
+  const bb = new THREE.Box3(); // подвал рисуем, только когда ты в подвале
+  for (const o of scene.children) if ((o.isMesh || o.isGroup) && o !== SETS && o.visible) { bb.setFromObject(o); if (bb.max.y < -.15 && roomAt((bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2) !== 'outside') { cellarThings.push(o); o.visible = false; } }
+  flash.visible = false; refreshAdmin();
+}
 renderer.shadowMap.needsUpdate = true;
 drawTV(0);
 $('loading').classList.add('hidden');
@@ -3679,7 +4102,7 @@ game.state = 'menu';
 if (sessionStorage.getItem('pdr-auto')) { sessionStorage.removeItem('pdr-auto'); $('menu').classList.remove('hidden'); $('playBtn').textContent = 'ИГРАТЬ СНОВА'; }
 else $('menu').classList.remove('hidden');
 loop();
-window.__game = { game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
+window.__game = { BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
 </script>
 </body>
 </html>
