@@ -2194,18 +2194,18 @@ function subtitle(who, text, dur = 3.2) {
   const w = WHO[who];
   $('subtitle').innerHTML = (w ? `<span class="who" style="color:${w.c}">${w.n}:</span>` : '') + text; $('subtitle').style.opacity = 1; subT = dur;
 }
-function speak(who, text, vol = 1, dur) {
+function speak(who, text, vol = 1, dur, slow) { // slow — читает по слогам
   subtitle(who, text, dur || 3.2); speechDone = true;
   if (!voiceMom) loadVoices();
   if (AU.muted || !synth || (!isTouch && !voiceMom)) return;
   try {
     const busy = synth.speaking || synth.pending; clearTimeout(speechTimer); if (busy || !isTouch) synth.cancel(); const w = WHO[who] || { p: 1.12, g: 'k' }, id = ++speechId;
-    const u = new SpeechSynthesisUtterance(text.replace(/[*«»]/g, '')); u.lang = 'ru-RU';
+    const u = new SpeechSynthesisUtterance((slow ? text.replace(/([а-яё])-(?=[а-яё])/gi, '$1') : text).replace(/[*«»]/g, '')); u.lang = 'ru-RU';
     let v = w.g === 'm' ? voiceDad : (w.g === 'k' ? voiceKid : voiceMom), pitch = w.g === 'm' && voiceDad === voiceMom ? .6 : w.p, rate = w.r || 1.0;
     const parent = who === 'mom' || who === 'dad';
     if (VOICE_MODE === 'sm') { if (parent) { v = voiceKid; pitch = 1.9; rate = 1.15; } else if (who === 'bron') { v = voiceDad; pitch = voiceDad === voiceMom ? .55 : .8; rate = .92; } }
     else if (VOICE_MODE === 'big') { if (parent) { pitch = .12; rate = .68; } else if (who === 'bron') { pitch = 1.55; rate = 1.12; } }
-    if (v) u.voice = v; u.pitch = pitch; u.rate = rate; u.volume = clamp(vol * PCS.vol, .05, 1);
+    if (v) u.voice = v; u.pitch = pitch; u.rate = rate * (slow || 1); u.volume = clamp(vol * PCS.vol, .05, 1);
     speechDone = false; u.onend = u.onerror = () => { if (id === speechId) speechDone = true; };
     if (isTouch && busy) speechTimer = setTimeout(() => sayNow(u, true), 90); else sayNow(u, true); // сразу после cancel телефон глотает фразу
   } catch (e) { speechDone = true; }
@@ -3214,7 +3214,7 @@ function showEnd(won) {
   if (won) {
     if (game.ending === 'phone') {
       $('endTitle').textContent = 'ПАПА РАЗБИЛ ТЕЛЕФОН! 📱💥';
-      $('endText').innerHTML = '<b style="color:#ffe27a">Концовка: «Папа разбил телефон»</b><br>Папа обиделся на сестру Олю, заблокировал её и так разозлился, что разбил свой iPhone 15 Pro.<br><span style="opacity:.7">...а настоящая Оля так и не поняла, за что её заблокировали 😅</span>';
+      $('endText').innerHTML = '<b style="color:#ffe27a">Концовка: «Папа разбил телефон»</b><br>Папа обиделся на сестру Олю, заблокировал её и так разозлился, что разбил свой iPhone 15 Pro.<br><span style="opacity:.7">...а настоящая Оля написала с нового номера, но было уже поздно 😅</span>';
     } else if (game.ending === 'house') {
       $('endTitle').textContent = 'СБЕЖАЛ ИЗ ДОМА! 🏠';
       $('endText').innerHTML = '<b style="color:#ffe27a">Концовка: «Сбежал из дома»</b><br>Бронислав нашёл ключ, спустился через люк в ванной в подвал, открыл заднюю дверь через панель управления умным домом и убежал по сугробам к Макару и Егору.<br><span style="opacity:.7">...а мама так и не поняла, кто открыл дверь 😎</span>';
@@ -3521,17 +3521,20 @@ function callTick(dt) {
 /* --- секретный аккаунт: папа думает, что ему пишет сестра Оля, а папа для неё — «брат мой любимый» --- */
 let acct = 0, SMS = null;
 const SMS_STEPS = { start: [['Привет', 'hi']], hi: [['До свидания', 'bye'], ['Пошли поговорим', 'talk']], talk: [['Ах ты дурак', 'fool'], ['До свидания, мой милый', 'bye2']] };
-const SMS_REPLY = { hi: 'Привет', bye: 'Пока', talk: 'Давай', bye2: 'Пока, Олечка! 😘' }, DAD_PH = { x: 18.95, z: 7.55 };
+const SMS_REPLY = { hi: 'Привет', bye: 'Пока', talk: 'Давай', bye2: 'Пока, Олечка! 😘', real1: 'Мы же только что говорили!', real2: 'А кто же тогда мне писал?! 😱' }, DAD_PH = { x: 18.95, z: 7.55 };
+const SMS_REAL = { bye: ['real1', 'Привет, братик! Как дела?'], bye2: ['real1', 'Привет, братик! Как дела?'], real1: ['real2', 'Это была не я! 😳'] }; // после прощания папе пишет настоящая Оля
+const SMS_READ = { hi: 'При-вет...', bye: 'До... сви-да-ни-я...', talk: 'Пош-ли... по-го-во-рим...', fool: 'Ах... ты... ду-рак...', bye2: 'До... сви-да-ни-я... мой... ми-лый...' }; // сообщения настоящей Оли вслух не звучат
+const readSlow = (t, vol = .8) => { const d = 1.4 + t.length * .11; dad.talkT = d; speak('dad', t, vol, d + .8, .55); return d; };
 function smsHtml() {
   const S = SMS = SMS || { log: [], step: 'start', phase: 'idle', t: 0 }, busy = S.phase !== 'idle';
-  return `<div style="display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:#fff"><div style="width:42px;height:42px;border-radius:50%;background:#ffd0dc;display:flex;align-items:center;justify-content:center;font-size:24px">👨</div><div><b style="font-size:17px">Брат мой любимый ❤️</b><br><span style="font-size:13px;color:${S.off ? '#c22' : '#2a9a4a'}">${S.off ? 'не в сети — напиши попозже' : S.phase === 'type' ? 'печатает...' : S.phase === 'walk' ? 'идёт за телефоном...' : S.phase === 'look' || S.phase === 'fool' ? 'читает сообщение...' : 'это папа · в сети'}</span></div></div>
-    <div id="smsLog" style="height:150px;overflow:auto;padding:8px 2px">${S.log.map(([me, t], i) => `<div ${S.pop && i === S.log.length - 1 ? 'class="smsPop" ' : ''}style="text-align:${me ? 'right' : 'left'};margin:5px 0"><span style="display:inline-block;padding:7px 14px;border-radius:16px;background:${me ? '#0a84ff' : '#e2e2e6'};color:${me ? '#fff' : '#111'}">${t}</span></div>`).join('') || '<div style="text-align:center;color:#888;font-size:13px;margin-top:50px">С этого аккаунта звонить нельзя — можно только писать</div>'}${S.phase === 'type' ? '<div class="smsDots"><i></i><i></i><i></i></div>' : ''}</div>
+  return `<div style="display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:#fff"><div style="width:42px;height:42px;border-radius:50%;background:#ffd0dc;display:flex;align-items:center;justify-content:center;font-size:24px">👨</div><div><b style="font-size:17px">Брат мой любимый ❤️</b><br><span style="font-size:13px;color:${S.off ? '#c22' : '#2a9a4a'}">${S.off ? 'не в сети — напиши попозже' : S.phase === 'type' ? 'печатает...' : S.phase === 'walk' ? 'идёт за телефоном...' : S.phase === 'look' || S.phase === 'read' ? 'читает сообщение...' : 'это папа · в сети'}</span></div></div>
+    <div id="smsLog" style="height:150px;overflow:auto;padding:8px 2px">${S.log.map(([me, t, real], i) => `<div ${S.pop && i === S.log.length - 1 ? 'class="smsPop" ' : ''}style="text-align:${me ? 'right' : 'left'};margin:5px 0">${real ? '<div style="font-size:12px;color:#d6336c">👩 Настоящая Оля</div>' : ''}<span style="display:inline-block;padding:7px 14px;border-radius:16px;background:${real ? '#e8447f' : me ? '#0a84ff' : '#e2e2e6'};color:${me ? '#fff' : '#111'}">${t}</span></div>`).join('') || '<div style="text-align:center;color:#888;font-size:13px;margin-top:50px">С этого аккаунта звонить нельзя — можно только писать</div>'}${S.phase === 'type' ? '<div class="smsDots"><i></i><i></i><i></i></div>' : ''}</div>
     <div style="text-align:center;min-height:44px">${busy ? '' : SMS_STEPS[S.step].map(([t, k]) => `<button class="btn2" data-sms="${k}" style="font-size:16px">${t}</button>`).join('')}</div>`;
 }
 function smsSend(text, k) {
   const S = SMS; if (!S || S.phase !== 'idle' || game.state !== 'pc' || CALL) return;
   S.off = dad.state !== 'chat' && (dad.state !== 'task' || callComing(dad) || game.alarm > 0); if (S.off) return macApp('call');
-  S.log.push([1, text]); S.next = k; S.t = S.n = S.key = 0; S.pop = false; S.phase = k === 'hi' ? 'walk' : k === 'fool' ? 'fool' : 'type'; sTone({ f: 900, f2: 1300, dur: .12, gain: .07 }); drawProChat(S.log); macApp('call');
+  S.log.push([1, text]); S.next = k; S.t = S.n = S.key = 0; S.pop = false; S.phase = k === 'hi' ? 'walk' : 'read'; sTone({ f: 900, f2: 1300, dur: .12, gain: .07 }); drawProChat(S.log); macApp('call');
   if (k === 'hi') { dad.state = 'chat'; dad.goTo(DAD_PH.x, DAD_PH.z); scene.add(dadPhone); dadPhone.position.set(19.5, .53, 7.55); dadPhone.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); dadPhone.visible = true; }
 }
 const sfxDing = () => { sTone({ f: 1320, dur: .5, gain: .14 }); sTone({ f: 1760, dur: .7, gain: .12, delay: .12 }); };
@@ -3539,9 +3542,9 @@ const dadHold = () => { dad.md.arms[1].el.add(dadPhone); dadPhone.position.set(0
 function smsEnd() { // разговор закончен или ты встал из-за компьютера
   if (!SMS) return; SMS.phase = 'idle'; SMS.step = 'start'; dadPhone.visible = false; dad.md.arms[1].el.add(dadPhone); if (dad.state === 'chat') dad.nextTask();
 }
-function smsDraw(note) { // если мессенджер закрыт, новое сообщение всплывает в углу экрана
+function smsDraw(note, who = 'Брат мой любимый ❤️') { // если мессенджер закрыт, новое сообщение всплывает в углу экрана
   if ($('msgr')) return macApp('call'); if (!note || $('mac').classList.contains('hidden') || !PCS.unlocked) return; $('macNote')?.remove();
-  const n = document.createElement('div'); n.id = 'macNote'; n.className = 'smsPop'; n.innerHTML = `<b>💬 Брат мой любимый ❤️</b><br>${note}`; n.onclick = () => { n.remove(); macApp('call'); }; $('macView').appendChild(n); setTimeout(() => n.remove(), 5000);
+  const n = document.createElement('div'); n.id = 'macNote'; n.className = 'smsPop'; n.innerHTML = `<b>💬 ${who}</b><br>${note}`; n.onclick = () => { n.remove(); macApp('call'); }; $('macView').appendChild(n); setTimeout(() => n.remove(), 5000);
 }
 function smsTick(dt) { // папу не видно: слышно, как он говорит и печатает, а ответ приходит на экран
   const S = SMS; if (!S || (S.phase === 'idle' && S.step === 'start')) return;
@@ -3552,13 +3555,21 @@ function smsTick(dt) { // папу не видно: слышно, как он г
     if (S.t > 1.5 && !dad.dest && !dad.seat) go('look');
   } else if (S.phase === 'look') {
     if (S.n === 0) { S.n = 1; dadHold(); dad.talkT = 2; speak('dad', 'О! Сестра Оля написала!', .8, 2.4); }
-    if (S.t > 2.6) go('type');
+    if (S.t > 2.6) go('read');
+  } else if (S.phase === 'read') {
+    if (S.n === 0 && S.t > .6) { S.n = 1; S.dur = .6 + (SMS_READ[S.next] ? readSlow(SMS_READ[S.next]) : 2.6); }
+    if (S.n === 1 && S.t > S.dur && (speechDone || S.t > S.dur + 4)) S.next === 'fool' ? startSmash() : go('type');
   } else if (S.phase === 'type') {
-    const txt = SMS_REPLY[S.next]; S.key -= dt;
-    if (S.key <= 0 && S.t < 2) { S.key = rand(.1, .24); sNoise({ dur: .03, freq: rand(2400, 3400), gain: .22 }); sTone({ f: rand(1000, 1250), dur: .03, gain: .05 }); } // стучит по экрану
-    if (S.n === 0 && S.t > .5) { S.n = 1; dad.talkT = 1.4; speak('dad', txt.replace(/ 😘/, ''), .8, 1.6); } // пишет и сам себе диктует
-    if (S.t > 2.3) { S.log.push([0, txt]); S.pop = true; drawProChat(S.log); sfxDing(); S.phase = 'idle'; S.step = SMS_STEPS[S.next] ? S.next : 'start'; if (S.step === 'start') smsEnd(); smsDraw(txt); }
-  } else if (S.phase === 'fool' && S.t > 1.5) startSmash();
+    const txt = SMS_REPLY[S.next], d = 1.9 + txt.length * .06; S.key -= dt;
+    if (S.key <= 0 && S.t < d - .3) { S.key = rand(.1, .24); sNoise({ dur: .03, freq: rand(2400, 3400), gain: .22 }); sTone({ f: rand(1000, 1250), dur: .03, gain: .05 }); } // стучит по экрану
+    if (S.n === 0 && S.t > .5) { S.n = 1; dad.talkT = d - .9; speak('dad', txt.replace(/ (😘|😱)/, ''), .8, d - .7); } // пишет и сам себе диктует
+    if (S.t > d) {
+      S.log.push([0, txt]); S.pop = true; drawProChat(S.log); sfxDing();
+      if (SMS_REAL[S.next]) { S.phase = 'real'; S.t = S.n = 0; } else { S.phase = 'idle'; S.step = SMS_STEPS[S.next] ? S.next : 'start'; if (S.step === 'start') smsEnd(); } smsDraw(txt);
+    }
+  } else if (S.phase === 'real' && S.t > 2.2) {
+    const [k, txt] = SMS_REAL[S.next]; S.next = k; S.log.push([1, txt, 1]); S.pop = true; S.phase = 'read'; S.t = S.n = 0; drawProChat(S.log); sfxDing(); smsDraw(txt, 'Настоящая Оля');
+  }
 }
 /* --- концовка «Папа разбил телефон» --- */
 function startSmash() {
@@ -3586,8 +3597,11 @@ function smashTick(dt) {
     }
     for (const q of S.parts) if (q.m.position.y > .012 || q.vy > 0) { q.vy -= 7 * dt; q.m.position.x += q.vx * dt; q.m.position.y = Math.max(.012, q.m.position.y + q.vy * dt); q.m.position.z += q.vz * dt; q.m.rotation.x += 9 * dt; q.m.rotation.z += 7 * dt; }
     if (S.t < 8.6) { const k = clamp((S.t - 5.85) / 2.6, 0, 1); camera.position.set(lerp(16.6, 16.8, k), lerp(.42, .2, k), lerp(9.78, 9.6, k)); camera.lookAt(16.9, .03, 9.5); }
-    else { if (at(8.6, 3)) { dad.angry = false; dad.talkT = 3.4; speak('dad', 'Ой... Мой айфон! Пятнадцатый Про!', 1, 4); } front(1.8); arm.shd.rotation.x = -.2; arm.el.rotation.x = -.2; }
-    if (S.t > 12.6 && $('endScreen').classList.contains('hidden')) { sfx.win(); showEnd(true); }
+    else if (S.t > 12.2 && S.t < 16.4) { // на разбитый айфон пишет настоящая Оля
+      if (at(12.2, 4)) { drawProChat([[1, 'Это настоящая Оля!'], [1, 'Меня взломали!']], 2, 'Оля, новый номер'); sfxDing(); }
+      camera.position.set(16.79, .2, 9.543); camera.lookAt(16.9, .035, 9.5);
+    } else { if (at(16.4, 5)) { dad.talkT = 3.4; speak('dad', 'Так это была не ты?! А я айфон разбил!', 1, 4); } if (at(8.6, 3)) { dad.angry = false; dad.talkT = 3.4; speak('dad', 'Ой... Мой айфон! Пятнадцатый Про!', 1, 4); } front(1.8); arm.shd.rotation.x = -.2; arm.el.rotation.x = -.2; }
+    if (S.t > 20.6 && $('endScreen').classList.contains('hidden')) { sfx.win(); showEnd(true); }
   }
 }
 const callComing = p => p.state === 'task' && p.task && p.task.special === 'callcheck';
@@ -3712,7 +3726,7 @@ function pcBust(p) {
   return true;
 }
 function pcSee(p, dt) { // есть чуть больше секунды, чтобы успеть его выключить
-  if (CALL || (SMS && SMS.phase === 'fool')) return; // пока показывают звонок, не ловим
+  if (CALL || (SMS && SMS.phase !== 'idle' && SMS.next === 'fool')) return; // пока показывают звонок, не ловим
   if (callComing(p)) p.pcT = -9; // идёт узнать, кто звонил: решит, когда подойдёт
   p.pcT = PCS.on && p.state !== 'chase' && p.state !== 'caughtPose' && roomAt(p.x, p.z) === 'kid' ? (p.pcT || 0) + dt : 0; if (p.pcT > 1.3) { p.pcT = 0; pcBust(p); }
   if (game.state === 'pc') $('macWarn').classList.toggle('hidden', blind() || !parents.some(q => q.curSpeed > 0 && (q.state === 'investigate' || (q.task && ['bedcheck', 'callcheck'].includes(q.task.special))) && Math.hypot(q.x - 5.9, q.z - 2.6) < 7));
@@ -4137,16 +4151,16 @@ function drawPro() { // входящий звонок на экране
   for (const [x, c, t] of [[110, '#ff3b30', 'Отклонить'], [330, '#34c759', 'Принять']]) { g.fillStyle = c; g.beginPath(); g.arc(x, 760, 52, 0, 7); g.fill(); g.save(); g.translate(x, 760); if (x < 200) g.rotate(2.36); g.fillStyle = '#fff'; g.font = '52px Arial'; g.fillText('✆', 0, 18); g.restore(); g.fillStyle = '#fff'; g.font = '21px -apple-system, Helvetica, Arial'; g.fillText(t, x, 846); }
   g.fillRect(150, 892, 140, 6); proTex.needsUpdate = true;
 }
-function drawProChat(log, crack) { // переписка: папа думает, что пишет его сестра Оля
+function drawProChat(log, crack, name = 'Сестра Оля') { // переписка: папа думает, что пишет его сестра Оля
   const [, g] = proCanvas, w = 440, h = 914; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#f1f1f4'; g.fillRect(0, 0, w, 196);
   g.fillStyle = '#000'; g.beginPath(); g.roundRect ? g.roundRect(155, 24, 130, 38, 19) : g.rect(155, 24, 130, 38); g.fill(); g.font = '600 24px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText(hhmm().replace('07', '08'), 46, 52); g.textAlign = 'center';
-  g.fillStyle = '#ffb0c4'; g.beginPath(); g.arc(w / 2, 110, 34, 0, 7); g.fill(); g.font = '34px Arial'; g.fillStyle = '#d22'; g.fillText('♥', w / 2, 122); g.fillStyle = '#111'; g.font = '600 26px -apple-system, Helvetica, Arial'; g.fillText('Сестра Оля', w / 2, 178);
+  g.fillStyle = '#ffb0c4'; g.beginPath(); g.arc(w / 2, 110, 34, 0, 7); g.fill(); g.font = '34px Arial'; g.fillStyle = '#d22'; g.fillText('♥', w / 2, 122); g.fillStyle = '#111'; g.font = '600 26px -apple-system, Helvetica, Arial'; g.fillText(name, w / 2, 178);
   log.slice(-5).forEach(([me, txt], i) => { // me — написала «Оля»: у папы это серый пузырь слева
     const y = 226 + i * 104; let f = 36; g.font = f + 'px -apple-system, Helvetica, Arial'; while (g.measureText(txt).width > 330 && f > 20) g.font = --f + 'px -apple-system, Helvetica, Arial';
     const bw = g.measureText(txt).width + 44, x = me ? 20 : w - 20 - bw; g.fillStyle = me ? '#e6e6ea' : '#0a84ff'; g.beginPath(); g.roundRect ? g.roundRect(x, y, bw, 78, 34) : g.rect(x, y, bw, 78); g.fill(); g.fillStyle = me ? '#111' : '#fff'; g.textAlign = 'left'; g.fillText(txt, x + 22, y + 51);
   });
   if (crack) {
-    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.92)';
+    g.fillStyle = `rgba(0,0,0,${crack === 2 ? .06 : .45})`; g.fillRect(0, 0, w, h); g.strokeStyle = crack === 2 ? 'rgba(90,100,110,.55)' : 'rgba(255,255,255,.92)';
     for (let i = 0; i < 22; i++) { let a = i / 22 * 6.28 + rand(-.1, .1), x = 290, y = 330; g.lineWidth = rand(1.5, 4); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { a += rand(-.35, .35); x += Math.cos(a) * rand(30, 90); y += Math.sin(a) * rand(30, 90); g.lineTo(x, y); } g.stroke(); }
     for (const q of [34, 80, 150]) { g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.28, k = q * rand(.8, 1.2); g[i ? 'lineTo' : 'moveTo'](290 + Math.cos(a) * k, 330 + Math.sin(a) * k); } g.stroke(); }
   }
