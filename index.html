@@ -190,12 +190,17 @@ html{overscroll-behavior:none}canvas{touch-action:none}
 .touch .diff{flex-wrap:wrap}.touch .diff button{font-size:14px;padding:8px 14px}
 .touch .controls{font-size:12px;margin-top:8px}
 .touch #pause h2,.touch #endScreen h2{font-size:34px}.touch #endText{font-size:15px;margin:8px auto}.touch #endStats{font-size:13px;margin-bottom:6px}
+.touch #mac,.touch .overlay,.touch #panelUI{touch-action:manipulation}.touch #panelUI{overflow:auto}
+.touch #mac .win{top:34px;bottom:92px;transform:translateX(-50%);min-height:0;width:66%}.touch #mac .login{justify-content:flex-start;padding-top:44px}.touch #mac .login .clock{font-size:52px}.touch #mac .login .ava{display:none}
+.touch #mac .closeMac,.touch #macWarn{font-size:12px;line-height:1.25;width:82px;padding:7px 5px;text-align:center}.touch #mac .closeMac{right:max(3px,env(safe-area-inset-right,0px))}.touch #macWarn{left:max(3px,env(safe-area-inset-left,0px))}.touch #macPull{top:58px!important}
+@media (orientation:portrait){.touch #mac .scr{aspect-ratio:4/5}.touch #mac .win{width:94%}.touch #mac .closeMac,.touch #macWarn{width:auto;font-size:15px;padding:8px 12px}.touch #macPull{top:58px!important}.touch #macWarn{top:100px;left:auto;right:3px}.touch #callName{font-size:16px}}
+@media (orientation:landscape){.touch #objectives{max-width:252px;font-size:10px;line-height:1.2}.touch #objectives .o{margin:1px 0}.touch #toast{left:57%;width:300px;font-size:15px}}
 .touch #macView{zoom:.62}.touch #mac input{font-size:26px!important}.touch #panelUI .dev{zoom:.8}
 .touch #objectives .o.done{display:none}.touch .ap{zoom:.8}.touch .a-card h2{font-size:36px}
 .washing #subtitle{bottom:12px!important}.washing #toast{top:8%}
 .washing #cross,.washing #bottom,.washing #joy,.washing #touchUI button:not(#tPause){display:none!important}
 .touch .ind{top:-110px;transform-origin:14px 110px}
-@media (orientation:portrait){.touch{--up:64px}#tUp{right:calc(var(--sr) + 20px);bottom:calc(var(--up) + 182px)}#tDown{right:calc(var(--sr) + 78px);bottom:calc(var(--up) + 162px)}#tLand{right:calc(var(--sr) + 134px);bottom:calc(var(--up) + 140px)}.touch #toast{top:32%}.touch #bottom{bottom:22px}.touch #objectives{max-width:150px}.touch #status{right:calc(var(--sr) + 48px)}.touch .pstat{width:128px}.touch #subtitle{bottom:318px;max-width:86vw}.touch #adminTag{left:var(--sl);top:auto;bottom:236px}.touch #macView{zoom:.5}}
+@media (orientation:portrait){.touch{--up:64px}#tUp{right:calc(var(--sr) + 20px);bottom:calc(var(--up) + 182px)}#tDown{right:calc(var(--sr) + 78px);bottom:calc(var(--up) + 162px)}#tLand{right:calc(var(--sr) + 134px);bottom:calc(var(--up) + 140px)}.touch #toast{top:32%}.touch #bottom{bottom:22px}.touch #objectives{max-width:150px}.touch #status{right:calc(var(--sr) + 48px)}.touch .pstat{width:128px}.touch #subtitle{bottom:318px;max-width:86vw}.touch #adminTag{left:var(--sl);top:auto;bottom:236px}}
 #prompt.above { top: 44% !important; bottom: auto !important; }
 </style>
 </head>
@@ -372,7 +377,6 @@ html{overscroll-behavior:none}canvas{touch-action:none}
   </div>
 </section>
 
-<script src="bron_video.js" async onload="window.__bronReady&&window.__bronReady()"></script>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
 </script>
@@ -2808,7 +2812,7 @@ function openEndings() {
   $('endingsCount').textContent = `Пройдено: ${ENDINGS.filter(e => got.includes(e.id)).length} из ${ENDINGS.length}`;
   $('endingsList').innerHTML = ENDINGS.map(e => `<div class="ecard"><div class="eic">${e.icon}</div><h3>${e.name}</h3>
     <div style="font-size:13px;margin-bottom:6px;color:${got.includes(e.id) ? '#7dff8a' : '#9fb4d8'}">${got.includes(e.id) ? '✅ Пройдена' : '⬜ Ещё не пройдена'}</div>
-    <p>${e.desc}</p><div class="howto"><b>Как пройти:</b><ol>${e.steps.map(t => `<li>${t}</li>`).join('')}</ol></div>
+    <p>${e.desc}</p><div class="howto"><b>Как пройти:</b><ol>${e.steps.map(t => `<li>${isTouch ? t.replace(/\(E\)/g, '(✋)') : t}</li>`).join('')}</ol></div>
     <button data-w="${e.id}">▶ СМОТРЕТЬ</button></div>`).join('');
   $('endingsList').querySelectorAll('button[data-w]').forEach(b => b.onclick = () => watchEnding(b.dataset.w));
   $('menu').classList.add('hidden'); $('endingsScreen').classList.remove('hidden');
@@ -2856,7 +2860,7 @@ function beginPlay() {
 
 /* ============================ HUD ============================ */
 let toastT = 0;
-function toast(t, dur = 3) { if (isTouch) t = t.replace(/ ?\((C|Shift|E|G|R)\)/g, '').replace('нажми R', 'нажми 🛏️').replace('R у кровати', '🛏️ у кровати'); $('toast').innerHTML = t; $('toast').style.opacity = 1; toastT = dur; }
+function toast(t, dur = 3) { if (isTouch) t = t.replace(/ ?\((C|Shift|E|G|R|ЛКМ)\)/g, '').replace('нажми R', 'нажми 🛏️').replace('R у кровати', '🛏️ у кровати'); $('toast').innerHTML = t; $('toast').style.opacity = 1; toastT = dur; }
 const TIPS = ['Присядь (C), чтобы двигаться тихо и прятаться за мебелью.', 'В своей комнате ты в безопасности — там тебе и положено быть.', 'Родители заглядывают проверить, учишь ли ты уроки (кроме лёгкого режима).', 'В сложном режиме и в экстриме закрывай за собой шкафы!', 'Тёмные половицы в коридоре скрипят!', 'Кот в коридоре мяукает, если пройти рядом стоя.', 'Брось мячик — родители пойдут проверить шум.', 'Папа смотрит футбол в гостиной, а входная дверь — в прихожей.', 'Не наступи на Лего!', 'Если мама увидит включённый компьютер — накажет! Успей выдернуть вилку.', 'Компьютер можно снова воткнуть в розетку. А пароль... может, в шкафчике наверху?', 'В Терминале на компьютере есть секретные команды — напиши /help.', 'В ванной есть маленький люк в подвал. Там — панель управления умным домом.', 'С панели в подвале можно выключить папе телевизор или позвонить в дверь!', 'Шкафы, ванна и шторы — хорошие укрытия.'];
 let tipI = 0, tipT = 0;
 let invKey = '';
@@ -3625,10 +3629,12 @@ function closePC() {
 }
 function macLogin() {
   $('macView').innerHTML = `<div class="login"><div class="clock">${hhmm()}</div><div>понедельник, 2 декабря</div><div class="ava">Б</div><div style="margin-top:10px;font-size:18px">Бронислав</div>
-    <input id="macPass" type="password" placeholder="Введите пароль" autocomplete="off"><div id="macHint" style="margin-top:10px;font-size:13px;opacity:.85">${PCS.note ? 'Пароль на записке: BRONISLAV2018' : 'Подсказка: пароль спрятан в шкафчике наверху 🗄️'}</div><button class="btn2 g" id="macOff" style="margin-top:18px">⏻ Выключить</button></div>`;
+    <input id="macPass" type="password" placeholder="Введите пароль" autocomplete="off" enterkeyhint="go"><div id="macHint" style="margin-top:10px;font-size:13px;opacity:.85">${PCS.note ? 'Пароль на записке: BRONISLAV2018' : 'Подсказка: пароль спрятан в шкафчике наверху 🗄️'}</div><div style="margin-top:14px"><button class="btn2" id="macGo">Войти</button>${isTouch && PCS.note ? '<button class="btn2" id="macNotePass">📝 Ввести с записки</button>' : ''}<button class="btn2 g" id="macOff">⏻ Выключить</button></div></div>`;
   $('macOff').onclick = () => macApp('off');
-  const inp = $('macPass'); setTimeout(() => inp.focus(), 50);
-  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { if (inp.value.trim().toUpperCase() === 'BRONISLAV2018') { PCS.unlocked = true; sTone({ f: 880, dur: .12, gain: .08 }); pcScreen('desktop'); macDesktop(); } else { inp.value = ''; inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); $('macHint').textContent = 'Неверный пароль'; sTone({ f: 200, dur: .2, type: 'square', gain: .06, lp: 1200 }); } } if (e.key === 'Escape') closePC(); };
+  const inp = $('macPass'); if (!isTouch) setTimeout(() => inp.focus(), 50);
+  const go = () => { if (inp.value.trim().toUpperCase() === 'BRONISLAV2018') { PCS.unlocked = true; sTone({ f: 880, dur: .12, gain: .08 }); pcScreen('desktop'); macDesktop(); } else { inp.value = ''; inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); $('macHint').textContent = 'Неверный пароль'; sTone({ f: 200, dur: .2, type: 'square', gain: .06, lp: 1200 }); } };
+  $('macGo').onclick = go; if ($('macNotePass')) $('macNotePass').onclick = () => { inp.value = 'BRONISLAV2018'; go(); };
+  inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') go(); if (e.key === 'Escape') closePC(); };
 }
 function macDesktop() {
   $('macView').innerHTML = `<div class="bar"><b>⌘</b><span><b>Finder</b></span><span>Файл</span><span>Правка</span><span>Вид</span><span class="r">${PCS.music ? '♪ ' : ''}пн ${hhmm()}</span></div><div id="macWin"></div>
@@ -3666,7 +3672,7 @@ function macApp(a) {
       <p style="margin-top:10px;font-size:13px;color:#a33">Осторожно: музыка громкая — родители услышат и придут!</p></div></div>`);
     $('mPlay').onclick = () => { PCS.music ? pcMusicStop() : pcMusicStart(); macApp('music'); macTopBar(); };
   } else if (a === 'term') {
-    macWin('Терминал — bronislav@iMac', `<div class="out" id="tOut"><div>macOS 27 — Терминал. Напиши /help, чтобы увидеть команды.</div></div><div>bronislav@iMac ~ % <input id="tIn" autocomplete="off" spellcheck="false"></div>`, 'term');
+    macWin('Терминал — bronislav@iMac', `<div class="out" id="tOut"><div>macOS 27 — Терминал. Напиши /help, чтобы увидеть команды.</div></div><div>bronislav@iMac ~ % <input id="tIn" autocomplete="off" autocapitalize="off" autocorrect="off" enterkeyhint="go" spellcheck="false"></div>`, 'term');
     const inp = $('tIn'); setTimeout(() => inp.focus(), 50);
     inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { termRun(inp.value); inp.value = ''; } if (e.key === 'Escape') closePC(); };
   } else if (a === 'call') {
@@ -3857,7 +3863,7 @@ function drawPanel() {
     <div class="row">📺 Телевизор в гостиной<span class="st">${P.tvOff ? 'выключен' : 'включён — папа смотрит футбол'}</span><button id="pTv" class="${P.tvOff ? '' : 'red'}">${P.tvOff ? 'Включить' : 'Выключить'}</button></div>
     <div class="row">🔔 Звонок во входную дверь<span class="st">родители пойдут открывать</span><button id="pBell">Позвонить</button></div>
     <div class="row">💡 Свет в подвале<span class="st">${P.light ? 'горит' : 'выключен'}</span><button id="pLight">${P.light ? 'Выключить' : 'Включить'}</button></div>
-    </div><button class="close" id="pClose">✕ Закрыть панель (Esc)</button></div>`;
+    </div><button class="close" id="pClose">✕ Закрыть панель${isTouch ? '' : ' (Esc)'}</button></div>`;
   if ($('pDoor')) $('pDoor').onclick = () => { openBackDoor(); toast('Задняя дверь на кухне открыта! Поднимайся и беги 🏃'); drawPanel(); };
   $('pTv').onclick = () => { setTv(!P.tvOff); drawPanel(); };
   $('pBell').onclick = () => { doorbell(); drawPanel(); };
@@ -3881,7 +3887,7 @@ function parentArrivesAt(p) { // папа включает обратно тел
 
 /* ============================ ДЕКОРАЦИИ ДЛЯ РОЛИКА ============================ */
 const SETS = new THREE.Group();
-const _before = new Set(scene.children);
+const _before = new Set(scene.children), schoolWing = new THREE.Group();
 function winterPic() {
   const [c, g] = cnv(512, 320); const gr = g.createLinearGradient(0, 0, 0, 320); gr.addColorStop(0, '#8fb6dc'); gr.addColorStop(1, '#e8f0f6'); g.fillStyle = gr; g.fillRect(0, 0, 512, 320);
   g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(400, 60, 26, 0, 7); g.fill();
@@ -3936,13 +3942,16 @@ let bronPaper;
     for (const x of [-.45, .45]) { rod(sw, x - .18, 2.0, 0, x - .18, .5, 0, .008, M.metal); rod(sw, x + .18, 2.0, 0, x + .18, .5, 0, .008, M.metal); B(sw, .45, .04, .22, std('#f2c12e', .5), x, .48, 0); }
     place(sw, 115.5, 5.8, Math.PI / 2, { y: -.12, collide: false, occ: false }); }
   { const sm = new THREE.Group(); Sph(sm, .45, snowMat, 0, .4, 0); Sph(sm, .32, snowMat, 0, 1.0, 0); Sph(sm, .22, snowMat, 0, 1.48, 0); const n = new THREE.Mesh(new THREE.ConeGeometry(.045, .22, 8), M.orange); n.rotation.z = Math.PI / 2; n.position.set(-.28, 1.48, 0); sm.add(n); Cyl(sm, .15, .17, .22, std('#2f6fd2', .5), 0, 1.64, 0, 12); place(sm, 112.2, 2.2, 0, { y: -.12, collide: false, occ: false }); }
-  { // второе крыло школы напротив окон (оранжевое с белыми полосками)
+  { // второе крыло школы напротив окон (оранжевое с белыми полосками); с улицы его прячем, иначе оно загораживает вывеску
+    const had = new Set(scene.children);
     const [c, g] = cnv(256, 256); g.fillStyle = '#e8823a'; g.fillRect(0, 0, 256, 256); grain(g, 256, 256, 2500, .05); g.fillStyle = '#fbf7ee'; g.fillRect(0, 100, 256, 18); g.fillRect(0, 228, 256, 18);
     const fm = texMat(c, 1.75); B(scene, 6, 6.5, 22, fm, 123.5, -.12, 4); B(scene, 6.4, .35, 22.4, std('#fbf7ee', .7), 123.5, 6.38, 4); B(scene, 6.2, .1, 22.2, snowMat, 123.5, 6.73, 4);
     const gl = new THREE.MeshStandardMaterial({ color: 0x4a6a8a, roughness: .1, metalness: .4 });
     for (const y of [1.65, 4.55]) for (let z = -5.5; z <= 13.5; z += 3) fakeWindow(120.47, y, z, Math.PI / 2, 1.3, 1.3, gl);
+    for (const o of [...scene.children]) if (!had.has(o)) schoolWing.add(o);
+    scene.add(schoolWing);
   }
-  for (let z = -8; z <= 16; z += .25) B(scene, .06, .9, .04, std('#2f6fd2', .6), 119.5, -.12, z, { cast: false }); // заборчик двора
+  for (let z = -8; z <= 16; z += .25) B(schoolWing, .06, .9, .04, std('#2f6fd2', .6), 119.5, -.12, z, { cast: false }); // заборчик двора
   B(scene, .05, 2.1, 1.0, M.woodMid, 100.03, 0, 5.8); Sph(scene, .04, M.brass, 100.08, 1.0, 5.4);
   const [mc, mg] = cnv(256, 340); mg.fillStyle = '#fffbe8'; mg.fillRect(0, 0, 256, 340); mg.fillStyle = '#2a4a8a'; mg.font = 'bold 22px Trebuchet MS'; mg.textAlign = 'center'; mg.fillText('ТАБЛИЦА УМНОЖЕНИЯ', 128, 30); mg.font = '15px Trebuchet MS';
   for (let i = 2; i <= 9; i++) for (let j = 1; j <= 9; j++) mg.fillText(`${i}×${j}=${i * j}`, 36 + ((i - 2) % 4) * 62, 60 + j * 16 + Math.floor((i - 2) / 4) * 148);
@@ -3988,9 +3997,9 @@ let toiletSash;
   const glassOut = new THREE.MeshStandardMaterial({ color: 0x4a6a8a, roughness: .1, metalness: .4 });
   for (const y of [1.65, 4.55]) for (const x of [120, 123, 126, 129.5, 137.5, 141, 144, 147, 133.6]) { if (y < 2 && x === 133.6) continue; fakeWindow(x, y, FZ - .04, Math.PI, 1.3, 1.3, glassOut); }
   const [sc2, sg2] = cnv(512, 128); sg2.fillStyle = '#fbf7ee'; sg2.fillRect(0, 0, 512, 128); sg2.fillStyle = '#c2541a'; sg2.font = 'bold 70px Trebuchet MS'; sg2.textAlign = 'center'; sg2.fillText('ШКОЛА №7', 256, 92);
-  const ssg = new THREE.Mesh(new THREE.PlaneGeometry(3, .75), new THREE.MeshStandardMaterial({ map: TX(sc2) })); ssg.position.set(126.5, 3.2, FZ - .05); ssg.rotation.y = Math.PI; scene.add(ssg);
+  const ssg = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), new THREE.MeshBasicMaterial({ map: TX(sc2) })); ssg.position.set(127.9, 3.12, FZ - .05); ssg.rotation.y = Math.PI; scene.add(ssg);
   // снаружи за окном
-  for (const [x, z, s] of [[128, -6, 1.3], [137, -9, 1.6], [131, -12, 1.4], [141, -5, 1.1]]) place(makeFir(s), x, z, 0, { collide: false, occ: false });
+  for (const [x, z, s] of [[121.5, -4.5, 1.3], [139, -11, 1.6], [126, -14, 1.4], [142, -5, 1.1]]) place(makeFir(s), x, z, 0, { collide: false, occ: false });
 }
 for (const o of [...scene.children]) if (!_before.has(o)) SETS.add(o); // копия списка: add() убирает объект из scene.children
 scene.add(SETS); SETS.visible = false;
@@ -4037,13 +4046,28 @@ const A = {
 /* ============================ ИГРА НА КОМПЬЮТЕРЕ: настоящее видео «Побег от Бронислава» ============================ */
 // Видео записано из настоящей игры (ключ → дверь → калитка) и лежит в bron_video.js как data-URL,
 // поэтому работает и при открытии файла двойным кликом.
+// На телефонах и в Safari такое видео не запускается, поэтому там та же запись показывается кадрами из bron_frames.js.
+const byFrames = isTouch || /^((?!chrome|chromium|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent);
 const pcVideo = document.createElement('video'); pcVideo.muted = true; pcVideo.loop = false; pcVideo.playsInline = true; pcVideo.preload = 'auto';
-if (window.BRON_VIDEO) pcVideo.src = window.BRON_VIDEO; else window.__bronReady = () => { pcVideo.src = window.BRON_VIDEO; }; // видео большое — игра его не ждёт
+{ const sc = document.createElement('script'); sc.src = byFrames ? 'bron_frames.js' : 'bron_video.js'; sc.async = true; sc.onload = () => { if (!byFrames) pcVideo.src = window.BRON_VIDEO; }; document.head.appendChild(sc); } // запись большая — игра её не ждёт
 const pcVideoTex = new THREE.VideoTexture(pcVideo); pcVideoTex.colorSpace = THREE.SRGBColorSpace;
+const frCanvas = cnv(448, 280), frTex = new THREE.CanvasTexture(frCanvas[0]), frImg = []; frTex.colorSpace = THREE.SRGBColorSpace; frTex.generateMipmaps = false; frTex.minFilter = THREE.LinearFilter;
+let frTimer = 0;
+function playFrames() { // 10 кадров в секунду; пара следующих кадров готовится заранее
+  let t0 = 0, last = -1; clearInterval(frTimer);
+  frTimer = setInterval(() => {
+    const F = window.BRON_FRAMES, m = window.__pcScr.material; if (!F) return; // ещё скачивается
+    const now = performance.now(), i = t0 ? Math.min(F.length - 1, Math.floor((now - t0) / 100)) : 0;
+    for (let k = i; k < Math.min(F.length, i + 5); k++) if (!frImg[k]) { frImg[k] = new Image(); frImg[k].src = 'data:image/jpeg;base64,' + F[k]; }
+    if (i === last || !frImg[i].complete || !frImg[i].naturalWidth) return;
+    if (!t0) t0 = now; last = i; frCanvas[1].drawImage(frImg[i], 0, 0); frTex.needsUpdate = true; if (i > 1) frImg[i - 2] = null;
+    if (m.map !== frTex) { m.map = frTex; m.needsUpdate = true; }
+  }, 50);
+}
 function pcScreen(mode) { // 'title' | 'game' | 'off'
-  const m = window.__pcScr.material;
-  if (mode === 'game' && pcVideo.src) { m.map = pcVideoTex; try { pcVideo.currentTime = 0; pcVideo.play().catch(() => {}); } catch (e) { } }
-  else { pcVideo.pause(); m.map = pcTex; drawPC(mode === 'off' ? false : mode); }
+  const m = window.__pcScr.material; clearInterval(frTimer);
+  if (mode === 'game' && !byFrames && pcVideo.src) { m.map = pcVideoTex; try { pcVideo.currentTime = 0; pcVideo.play().catch(() => {}); } catch (e) { } }
+  else { pcVideo.pause(); m.map = pcTex; drawPC(mode === 'off' ? false : mode === 'game' ? 'title' : mode); if (mode === 'game') playFrames(); }
   m.needsUpdate = true;
 }
 
@@ -4237,7 +4261,7 @@ function classSetup() {
 function buildScript() {
   const cls = { p: [104.5, 2.2, 7.6], l: [104.5, 1.1, 2] }, bronCam = { p: [105.9, 1.2, 5.05], l: [106.6, .95, 6.5] }, overT = { p: [105.3, 1.7, 0.85], l: [105.6, 1.05, 6.0] }, tCam = { p: [104.2, 1.5, 4.4], l: [104.5, 1.4, 1.5] };
   return [
-    { card: 'Понедельник. Школа №7', dur: 2.2, on: () => { classSetup(); SETS.visible = true; } },
+    { card: 'Понедельник. Школа №7', dur: 2.2, on: () => { classSetup(); SETS.visible = schoolWing.visible = true; } },
     { card: '', cam: { p: [108.2, 2.5, 6.8], l: [103.5, 1.0, 1.5], p2: [107.0, 2.0, 6.8] }, dur: 1.6 },
     { cam: tCam, say: ['teacher', 'Ну что, дети, контрольная! Начинаем!'], on: () => { A.teacher.pose = 'point'; } },
     { cam: bronCam, say: ['bron', 'Не хочу писать контрольную... Мне пофиг.'], on: () => { A.teacher.pose = ''; A.bron.pose = 'hips'; } },
@@ -4256,7 +4280,7 @@ function buildScript() {
     { cam: { p: [104.5, 2.1, 0.7], l: [104.5, .9, 5.5] }, say: ['teacher', 'Молодцы все дети, кроме Бронислава. Урок окончен!'], on: () => { hidePaper(); A.teacher.put(104.5, 1.9, 0, 0, 'hold'); bronPaper.visible = false; } },
     { cam: { p: [101.0, 1.6, 7.6], l: [105, 1, 5] }, dur: 2.3, on: () => { sfxBell(); A.teacher.pose = ''; for (const n of ['vanya', 'makar', 'egor', 'matvey']) A[n].sit = 0; }, up: (k) => { A.bron.sit = 0; walk(A.bron, [[106.6, 6.5], [104.5, 6.5], [100.6, 6.2]], k, 3.6); } },
     // туалет
-    { card: '', cam: { p: [132.2, 1.35, 2.8], l: [130.3, .9, 1.8] }, say: ['bron', 'Так... Бритва есть. Сейчас всё исправим.'], on: () => { for (const k in A) A[k].hide(); A.bron.put(130.85, 2.0, -Math.PI / 2, 0, 'scrape'); showPaper('two'); } },
+    { card: '', cam: { p: [132.2, 1.35, 2.8], l: [130.3, .9, 1.8] }, say: ['bron', 'Так... Бритва есть. Сейчас всё исправим.'], on: () => { schoolWing.visible = false; for (const k in A) A[k].hide(); A.bron.put(130.85, 2.0, -Math.PI / 2, 0, 'scrape'); showPaper('two'); } },
     { dur: 3.2, on: () => sfxScrape(), up: (k) => showPaper('scrape', k * 1.15) },
     { say: ['bron', 'Готово! Пятёрка! Моим самым красивым почерком.'], on: () => { showPaper('five'); A.bron.pose = 'hold'; } },
     { cam: { p: [130.6, 1.4, 1.0], l: [131.6, 1.0, 4.0] }, say: ['vanya', 'Ты чё, переписал двойку на пятёрку?! Я вообще-то знаю, что ты два получил!'], on: () => { hidePaper(); A.bron.pose = ''; A.bron.yaw = Math.atan2(.75, 1.6); }, up: (k) => { walk(A.vanya, [[131.5, 6.2], [131.6, 3.6]], k * 2, 1.4); if (!A.vanya.md.g.visible) A.vanya.put(131.5, 6.2, Math.PI); A.vanya.pose = k > .5 ? 'point' : ''; } },
@@ -4264,7 +4288,7 @@ function buildScript() {
     { cam: { p: [136.8, 1.6, 7.6], l: [131.5, 1.2, 5.5] }, say: ['teacher', 'Ну, сейчас я с ним разберусь!'], on: () => { A.vanya.put(137.5, 6.8, -Math.PI / 2); A.teacher.put(137.9, 6.3, -Math.PI / 2); }, up: (k) => { walk(A.vanya, [[137.5, 6.8], [132.3, 6.7]], k, 1.5); walk(A.teacher, [[137.9, 6.3], [132.6, 6.2]], k, 1.5); } },
     { cam: { p: [133.6, 1.5, 4.4], l: [133.6, 1.5, 0] }, say: ['bron', 'Ну уж нет! Только не родителей!'], on: () => { A.vanya.hide(); A.teacher.hide(); A.bron.put(133.6, 1.4, Math.PI); }, up: (k) => { walk(A.bron, [[133.6, 1.4], [133.6, .6]], k * 2.5, 3); toiletSash.rotation.y = -Math.min(1, k * 2) * 1.3; } },
     { dur: 1.6, up: (k) => { A.bron.yaw = Math.PI; if (k < .45) { A.bron.y = k / .45 * 1.2; A.bron.z = lerp(.6, .1, k / .45); A.bron.sit = .6; } else { const q = (k - .45) / .55; A.bron.z = lerp(.1, -1.6, q); A.bron.y = 1.2 + Math.sin(q * Math.PI) * .3 - q * 1.2; A.bron.sit = .2; } } },
-    { cam: { p: [137, 2.2, -3.2], l: [132, .6, -3] }, dur: 2.2, on: () => { A.bron.y = 0; A.bron.sit = 0; }, up: (k) => walk(A.bron, [[133.6, -1.6], [128, -6]], k, 4.2) },
+    { cam: { p: [135.6, 2.0, -8.2], l: [129.4, 1.75, -.2] }, dur: 2.6, on: () => { A.bron.y = 0; A.bron.sit = 0; }, up: (k) => walk(A.bron, [[133.6, -1.6], [125, -2.6]], k, 4.2) },
     { cam: { p: [131.0, 1.6, 4.6], l: [133.6, 1.4, 0] }, say: ['vanya', 'Так вот он тут... Ой! Он уже убежал! Окно открыто! Марья Ивановна, смотрите!'], on: () => { A.bron.hide(); A.vanya.put(131.6, 4.4, Math.PI, 0, 'point'); A.teacher.put(132.3, 3.4, Math.PI * .95); }, up: (k) => walk(A.vanya, [[131.6, 4.4], [132.8, 2.0]], k * 2, 1.6) },
     { cam: { p: [133.6, 1.5, 1.2], l: [132.3, 1.4, 3.4] }, say: ['teacher', 'Сейчас позвоню его родителям!'], on: () => { A.teacher.pose = 'hips'; A.teacher.yaw = 0; } },
     // дом
@@ -4530,8 +4554,11 @@ if (isTouch) {
   tap('tLand', () => { player.landing = true; }); tap('tPause', pauseGame); tap('objectives', () => $('objectives').classList.toggle('mini'));
   for (const [id, k] of [['tUp', 'up'], ['tDown', 'down']]) { tap(id, () => { TC[k] = true; }); for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $(id).addEventListener(ev, () => { TC[k] = false; }); }
   document.addEventListener('visibilitychange', () => { if (document.hidden) pauseGame(); });
+  addEventListener('touchend', () => { if (AU.ctx && AU.ctx.state !== 'running' && !document.hidden) AU.ctx.resume().catch(() => { }); }, true); // после звонка или блокировки экрана звук пропадал
+  addEventListener('focusout', () => setTimeout(() => scrollTo(0, 0), 60)); // клавиатура сдвигала игру вверх
+  addEventListener('orientationchange', () => { for (const t of [150, 500]) setTimeout(() => dispatchEvent(new Event('resize')), t); });
   for (const ev of ['gesturestart', 'contextmenu']) document.addEventListener(ev, e => e.preventDefault());
-  $('skipBtn').textContent = 'Пропустить ⏭'; $('macClose').textContent = '✕ Встать из-за компьютера';
+  $('skipBtn').textContent = 'Пропустить ⏭'; $('macClose').textContent = '✕ Встать';
   document.querySelector('#cheats .kbd').textContent = 'Кнопки ⬆️ ⬇️ и 🛬 на экране'; document.querySelector('#cheats .kbd2').textContent = 'В игре: кнопка 📦';
   document.querySelector('.controls').innerHTML = '<b>Слева</b><span>джойстик — ходить</span><b>Справа</b><span>веди пальцем — смотреть</span><b>✋</b><span>взять / открыть / спрятаться</span><b>🏃 🧎</b><span>бежать (громко!) / присесть (тихо)</span><b>⚽ 🛏️</b><span>бросить мячик / подложить подушки</span>';
   setInterval(() => { // подсветка кнопок и чёткость картинки под скорость телефона
@@ -4585,7 +4612,7 @@ function bakeStatic(root, dyn) {
 {
   const W = window, dyn = new Set([SETS, camera, sky, cat, frontDoor, kidDoor, backDoor, panelBox, backpack, sneakers, keys, panelKey, momPhone, cab, pcPlug, pcCord, noteMesh, W.__mobile, W.__hatch, W.__cursor, W.__pcScr, W.__clock, ...(W.__aq ? W.__aq.userData.fish.map(f => f.f) : []), ...parents.map(p => p.md.g), ...W.__friends.map(f => f.g), ...legoTraps.map(l => l.g), ...roomDoors.map(d => d.hinge)]);
   for (const k in HIDES) { for (const m of HIDES[k].meshes) dyn.add(m); if (HIDES[k].doors) for (const d of HIDES[k].doors) dyn.add(d.pv); }
-  bakeStatic(scene, dyn); bakeStatic(SETS, new Set([toiletSash, bronPaper, ...Object.values(A).map(a => a.md.g)]));
+  bakeStatic(scene, dyn); bakeStatic(schoolWing, new Set()); bakeStatic(SETS, new Set([schoolWing, toiletSash, bronPaper, ...Object.values(A).map(a => a.md.g)]));
   const bb = new THREE.Box3(); // подвал рисуем, только когда ты в подвале
   for (const o of scene.children) if ((o.isMesh || o.isGroup) && o !== SETS && o.visible) { bb.setFromObject(o); if (bb.max.y < -.15 && roomAt((bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2) !== 'outside') { cellarThings.push(o); o.visible = false; } }
   setNight(nightOn); refreshAdmin();
