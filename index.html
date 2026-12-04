@@ -2264,11 +2264,11 @@ function nextTry(p) { // попытки ещё есть: тебя отводят
 }
 function checkTick() { // «Экстрим»: родители по очереди заходят каждые 5 минут по часам игры
   if (!DIFF.every || blind() || game.t < game.checkAt || game.alarm > 0) return;
-  const free = q => q.state === 'task' && q.task && q.task.special !== 'bedcheck', a = parents[game.checkN % 2], b = parents[(game.checkN + 1) % 2], p = free(a) ? a : free(b) ? b : null; if (!p) return;
+  const free = q => q.state === 'task' && q.task && !q.task.special, a = parents[game.checkN % 2], b = parents[(game.checkN + 1) % 2], p = free(a) ? a : free(b) ? b : null; if (!p) return;
   game.checkN++; game.checkAt = (Math.floor(game.t / DIFF.every) + 1) * DIFF.every; p.nextTask(p.kind === 'mom' ? MOM_TASKS.kidcheck : DAD_TASKS.kidcheck);
 }
 function cabTick(p) { // сложный и экстрим: родители замечают открытые шкафы
-  if (!DIFF.cabs || blind() || p.state === 'chase' || p.state === 'caughtPose') return;
+  if (!DIFF.cabs || blind() || callComing(p) || p.state === 'chase' || p.state === 'caughtPose') return;
   const room = roomAt(p.x, p.z), near = (x, z) => roomAt(x, z) === room && Math.hypot(x - p.x, z - p.z) < 4.5; let what = '';
   for (const h of [HIDES.kidWardrobe, HIDES.parentsWardrobe]) if (h.left && near(h.stand.x, h.stand.z)) { h.left = false; what = 'шкаф'; }
   const note = PCS.cabOpen && near(5.9, 3.0); if (note) { PCS.cabOpen = false; what = 'шкафчик'; }
@@ -2335,6 +2335,7 @@ const DAD_TASKS = {
   door: { id: 'door', pt: [9.4, 12.2], yaw: 0, dur: [3, 4], anim: 'work', text: 'проверяет дверь!', line: ['Закрыто? Закрыто.'] },
 };
 DAD_TASKS.kidcheck = { ...MOM_TASKS.kidcheck, pt: [2.9, 3.0], yaw: Math.atan2(.72 - 2.9, 1.1 - 3.0) };
+const callTask = kind => ({ ...(kind === 'mom' ? MOM_TASKS : DAD_TASKS).kidcheck, id: 'callcheck', special: 'callcheck', wait: 3, text: 'проверяет, кто звонил!', walkText: 'идёт узнать, кто звонил!' });
 const SEARCH_PTS = [[3.4, 2.8], [9.0, 2.6], [3.8, 9.2], [9.0, 6.25], [13.6, 4.0], [17.6, 4.2], [13.4, 9.0], [15.8, 11.0], [9.3, 11.0], [18.2, 10.5]];
 
 class Parent {
@@ -2417,6 +2418,8 @@ class Parent {
       case 'chase': this.updateChase(dt); break;
       case 'search': this.updateSearch(dt); break;
       case 'check': this.updateCheck(dt); break;
+      case 'chat': this.activity = 'переписывается'; if (this.dest) this.followPath(dt, 2); else { this.turnTo(Math.PI / 2, dt, 6); if (dadPhone.parent !== scene) this.anim = 'phonelook'; } break;
+      case 'phone': this.activity = 'смотрит, кто звонит'; if (CALL && CALL.t > 1) this.anim = 'phonelook'; if (CALL && !CALL.sit) this.turnTo(CALL.dir, dt, 5); break;
     }
     if (this.state !== 'chase' && this.state !== 'caughtPose' && !game.hidden && game.state === 'playing' && roomAt(player.x, player.z) !== 'kid' && !blind() && player.level === 0 && player.fy < 1.6) {
       const d = Math.hypot(player.x - this.x, player.z - this.z);
@@ -2428,6 +2431,7 @@ class Parent {
     const t = this.task; if (!t) return this.nextTask();
     this.activity = t.walkText || t.text;
     if (this.phase === 'walk') {
+      if (t.wait > 0) { t.wait -= dt; return; }
       if (this.followPath(dt, 1.3 * this.speedMul())) {
         this.phase = 'do'; this.timer = rand(t.dur[0], t.dur[1]); this.doT = 0; this.didSpecial = false;
         if (t.seat) { this.seat = { sx: this.x, sz: this.z, x: t.seat[0], z: t.seat[1] }; this.sitTarget = 1; this.yaw = t.yaw; }
@@ -2443,6 +2447,7 @@ class Parent {
   }
   special(t) {
     if (t.special === 'bedcheck') this.checkSpotNow(HIDES.bed);
+    else if (t.special === 'callcheck') judgeCall(this);
     else if (t.special === 'checkHide') this.checkSpotNow(t.spot);
   }
   checkSpotNow(spot) {
@@ -2519,7 +2524,7 @@ class Parent {
     this.investigate(x, z, false, kind === 'music' || kind === 'pc' ? kind : '');
   }
   investigate(x, z, fromSight, kindMusic) {
-    if (this.state === 'chase' || this.state === 'caughtPose') return;
+    if (this.state === 'phone' || this.state === 'chat' || this.state === 'chase' || this.state === 'caughtPose') return;
     const fresh = this.state !== 'investigate';
     this.state = 'investigate'; this.invPhase = 'go'; this.goTo(x, z); this.invTarget = { x, z };
     if (fresh) { sfx.question(); if (kindMusic === 'pc') this.say(this.kind === 'mom' ? 'Это что, компьютер включился?! Бронислав!' : 'Я слышу компьютер! А ну-ка...', .9); else if (kindMusic) this.say(this.kind === 'mom' ? 'Это что за музыка?! Бронислав!' : 'Кто там музыку врубил?!', .8); else this.sayL(fromSight ? 'seen' : 'hear', .7); }
@@ -2605,7 +2610,7 @@ class Parent {
         a.shd.rotation.x = lerp(a.shd.rotation.x, sx, .15); a.el.rotation.x = lerp(a.el.rotation.x, ex, .15);
       });
     }
-    md.brows.forEach((b, i) => { b.rotation.z = run ? (i ? .45 : -.45) : 0; });
+    md.brows.forEach((b, i) => { b.rotation.z = run || this.angry || (this.state === 'phone' && CALL && CALL.step === 3) ? (i ? .45 : -.45) : 0; });
     md.mouth.scale.y = this.talkT > 0 ? 1 + Math.abs(Math.sin(performance.now() / 70)) * 3 : 1;
     const ind = md.ind;
     if (this.state === 'chase' || this.state === 'caughtPose') { ind.visible = true; ind.material.map = indTex('!', '#ff3b2f'); ind.scale.setScalar(.45); }
@@ -2740,7 +2745,7 @@ function sitTick(dt) {
 }
 function syncBook() {
   const on = !game.chore && !game.hidden && ['playing', 'paused', 'adminPause', 'ready'].includes(game.state), read = game.sit && !game.sit.out;
-  if (game.flashlight && (game.book || game.chore)) game.flashlight = false; if (game.night) { flash.intensity = game.flashlight && !game.hidden ? 70 : 0; $('tFlash').classList.toggle('on', game.flashlight); }
+  if (game.flashlight && (game.book || game.chore)) game.flashlight = false; if (game.night) { flash.intensity = CALL || game.state === 'smash' ? 5 : game.flashlight && !game.hidden ? 70 : 0; $('tFlash').classList.toggle('on', game.flashlight); }
   openBook.visible = !!(on && game.book && read); shutBook.visible = !!(on && game.book && !read); tableBook.visible = !game.book; kidLegs.visible = !!(on && read && game.sit.k < .3);
   if (openBook.visible !== syncBook.was) $('prompt').classList.toggle('above', syncBook.was = openBook.visible); // подсказка не закрывает страницу
   if (openBook.visible) openBook.position.y = -.15 + Math.sin(game.t * 1.6) * .002;
@@ -2789,6 +2794,8 @@ const ENDINGS = [
     steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Зайди в гостиную и пройди перед папой, пока он смотрит футбол на диване.', 'Не убегай — пусть папа тебя догонит.', 'Если попытки ещё остались, попадись снова: наказание будет на последней.'] },
   { id: 'house', icon: '🏠', name: 'Сбежал из дома', desc: 'Бронислав открывает заднюю дверь на кухне через панель управления в подвале и убегает по сугробам.',
     steps: ['Положи книжку на тумбочку у кровати (E) и возьми рюкзак у стола в детской.', 'Найди ключ от панели управления (синяя бирка «ПУ»): на второй тумбочке в спальне родителей, на полочке над унитазом в ванной или на кухне у разделочной доски.', 'Возьми зимние ботинки на полке в прихожей.', 'В ванной в полу есть маленький люк — нажми E и спустись в подвал.', 'Подойди к панели управления на стене подвала, открой её ключом и нажми «Открыть» у задней двери.', 'Поднимись в ванную и выйди через заднюю дверь на кухне (в северной стене). Мама может мыть там посуду — осторожно!'] },
+  { id: 'phone', icon: '📱', name: 'Папа разбил телефон', desc: 'Папа думает, что ему пишет сестра Оля. А Оля вдруг обзывается!',
+    steps: ['Воткни вилку компьютера в розетку у стола и введи пароль с записки из шкафчика наверху.', 'Открой «Мессенджер» 📞 и нажми «Войти в другой аккаунт».', 'Напиши «Привет» и подожди, пока папа возьмёт телефон и ответит.', 'Напиши «Пошли поговорим», а потом «Ах ты дурак».'] },
 ];
 function gotEndings() { try { return JSON.parse(localStorage.getItem('pdr-endings') || '[]'); } catch (e) { return []; } }
 function refreshAdmin() { // true — панель открылась прямо сейчас
@@ -2813,6 +2820,7 @@ function watchEnding(id) {
   $('endingsScreen').classList.add('hidden'); $('hud').classList.add('hidden');
   game.watch = true; game.hidden = null; $('hideOverlay').className = ''; camera.fov = 72; camera.updateProjectionMatrix();
   if (id === 'mom' || id === 'dad') { game.state = 'caught'; game.caughtBy = id === 'mom' ? mom : dad; game.endT = 2.31; game.pun = null; return; }
+  if (id === 'phone') return startSmash();
   game.state = 'won'; game.ending = id; game.endT = 0; game.landed = false; sfx.win();
   if (id === 'house') {
     player.level = 0; Object.assign(player, { x: 12.25, z: 1.0, h: 1.25 }); game.endFrom = { x: 12.25, z: 1.0 }; panelState.doorOpen = true; backDoorCol.active = false; backDoorAng = 1.5; backDoor.rotation.y = 1.5; camera.position.set(12.25, 1.25, 1.0); camera.rotation.set(0, 0, 0);
@@ -3054,6 +3062,8 @@ function loop() {
     camera.rotation.y += angDiff(camera.rotation.y, tyaw) * Math.min(1, dt * 5); camera.rotation.x += (tp - camera.rotation.x) * Math.min(1, dt * 5);
     p.md.arms.forEach(a => { a.shd.rotation.x = lerp(a.shd.rotation.x, -1.3, .1); });
     $('danger').style.opacity = .7;
+  } else if (game.state === 'smash') {
+    updateWorld(dt); smashTick(dt); subT -= dt; if (subT <= 0) $('subtitle').style.opacity = 0;
   } else if (game.state === 'won') {
     game.endT += dt; updateWorld(dt); for (const p of parents) p.animate(dt);
     if (game.ending === 'house') { // выбегает через заднюю дверь по сугробам
@@ -3066,7 +3076,7 @@ function loop() {
     (window.__friends || []).forEach((f, i) => { f.g.position.y = -.12 + Math.abs(Math.sin(game.endT * 6 + i)) * .25; }); $('hideOverlay').className = '';
     if (game.endT > 4 && $('endScreen').classList.contains('hidden')) showEnd(true);
   } else if (game.state === 'pc' || game.state === 'panel') {
-    for (const p of parents) p.update(dt); updateBalls(dt); updateWorld(dt); pcMusicTick(dt); subT -= dt; toastT -= dt; if (subT <= 0) $('subtitle').style.opacity = 0;
+    for (const p of parents) p.update(dt); updateBalls(dt); updateWorld(dt); pcMusicTick(dt); callTick(dt); if (game.state === 'pc') smsTick(dt); subT -= dt; toastT -= dt; if (subT <= 0) $('subtitle').style.opacity = 0;
   } else if (game.state === 'cutscene') {
     cutStep(dt); for (const k in A) if (A[k].md.g.visible) A[k].anim(dt);
     mom.animate(dt); mom.curSpeed = 0; mom.talkT -= dt; dad.animate(dt); updateWorld(dt); subT -= dt; if (subT <= 0) $('subtitle').style.opacity = 0;
@@ -3202,7 +3212,10 @@ function showEnd(won) {
   if (!game.watch && !got.includes(endId)) { got.push(endId); try { localStorage.setItem('pdr-endings', JSON.stringify(got)); } catch (e) { } } // повтор из меню не засчитываем
   const gotN = ENDINGS.filter(e => got.includes(e.id)).length;
   if (won) {
-    if (game.ending === 'house') {
+    if (game.ending === 'phone') {
+      $('endTitle').textContent = 'ПАПА РАЗБИЛ ТЕЛЕФОН! 📱💥';
+      $('endText').innerHTML = '<b style="color:#ffe27a">Концовка: «Папа разбил телефон»</b><br>Папа обиделся на сестру Олю, заблокировал её и так разозлился, что разбил свой iPhone 15 Pro.<br><span style="opacity:.7">...а настоящая Оля так и не поняла, за что её заблокировали 😅</span>';
+    } else if (game.ending === 'house') {
       $('endTitle').textContent = 'СБЕЖАЛ ИЗ ДОМА! 🏠';
       $('endText').innerHTML = '<b style="color:#ffe27a">Концовка: «Сбежал из дома»</b><br>Бронислав нашёл ключ, спустился через люк в ванной в подвал, открыл заднюю дверь через панель управления умным домом и убежал по сугробам к Макару и Егору.<br><span style="opacity:.7">...а мама так и не поняла, кто открыл дверь 😎</span>';
     } else {
@@ -3433,8 +3446,8 @@ function drawOS(mode) {
     g.font = '15px -apple-system, Helvetica, Arial'; g.fillText('Бронислав', 256, 228); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(196, 240, 120, 22); g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '12px Arial'; g.fillText('Введите пароль', 256, 255);
   } else {
     g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(0, 0, 512, 16); g.fillStyle = '#111'; g.font = 'bold 11px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText('⌘  Finder   Файл   Правка   Вид', 8, 12); g.textAlign = 'right'; g.fillText('пн ' + hhmm(), 504, 12);
-    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.roundRect ? g.roundRect(126, 262, 260, 32, 10) : g.rect(126, 262, 260, 32); g.fill();
-    ['#ff6b35', '#8e8e93', '#ff2d55', '#1c1c1e', '#ff3b30'].forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.roundRect ? g.roundRect(140 + i * 48, 266, 26, 24, 6) : g.rect(140 + i * 48, 266, 26, 24); g.fill(); });
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.roundRect ? g.roundRect(102, 262, 308, 32, 10) : g.rect(102, 262, 308, 32); g.fill();
+    ['#ff6b35', '#8e8e93', '#ff2d55', '#1c1c1e', '#34c759', '#ff3b30'].forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.roundRect ? g.roundRect(116 + i * 48, 266, 26, 24, 6) : g.rect(116 + i * 48, 266, 26, 24); g.fill(); });
     if (PCS.music) { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(300, 30, 190, 60); g.fillStyle = '#ff2d55'; g.textAlign = 'left'; g.font = 'bold 13px Arial'; g.fillText('♪ Зимний бит — играет', 312, 64); }
   }
   g.textAlign = 'left'; pcTex.needsUpdate = true;
@@ -3462,12 +3475,19 @@ function drawOS(mode) {
 #mac .login input{margin-top:12px;width:240px;padding:8px 14px;border-radius:16px;border:none;background:rgba(255,255,255,.3);color:#fff;font-size:16px;outline:none;text-align:center}
 #mac .login input::placeholder{color:rgba(255,255,255,.8)}#mac .shake{animation:sh .4s}@keyframes sh{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
 #mac .btn2{padding:7px 16px;border-radius:8px;border:none;background:#0a84ff;color:#fff;font-size:14px;cursor:pointer;margin:6px 6px 0 0}#mac .btn2.g{background:#d8d8dc;color:#111}
+@keyframes smsPop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.12)}100%{transform:none;opacity:1}}#mac .smsPop{animation:smsPop .35s ease-out;transform-origin:0 100%}
+#mac .smsDots{display:inline-flex;gap:5px;padding:11px 14px;border-radius:16px;background:#e2e2e6;margin:5px 0}#mac .smsDots i{width:8px;height:8px;border-radius:50%;background:#888;animation:smsDot 1s infinite}#mac .smsDots i:nth-child(2){animation-delay:.15s}#mac .smsDots i:nth-child(3){animation-delay:.3s}@keyframes smsDot{0%,60%,100%{transform:none}30%{transform:translateY(-5px)}}
+#macNote{position:absolute;right:14px;top:40px;z-index:5;background:rgba(255,255,255,.95);color:#111;border-radius:14px;padding:10px 16px;font-size:15px;cursor:pointer;box-shadow:0 6px 24px rgba(0,0,0,.35)}
+#callUI{position:fixed;left:0;right:0;top:18px;z-index:37;display:flex;gap:14px;align-items:center;justify-content:center;font-family:-apple-system,'Helvetica Neue',Arial,sans-serif}
+#callName{color:#fff;font-size:20px;font-weight:600;background:rgba(0,0,0,.6);padding:10px 18px;border-radius:12px}
+#callEnd{border:none;border-radius:12px;background:#ff3b30;color:#fff;font-size:16px;font-weight:600;padding:12px 18px;cursor:pointer}
 #macWarn{position:absolute;left:22px;top:16px;z-index:2;color:#fff;font-size:17px;font-weight:bold;background:#d22b1f;padding:8px 14px;border-radius:8px}
 #mac .closeMac{position:absolute;right:22px;top:16px;z-index:2;color:#fff;font-size:15px;cursor:pointer;background:rgba(0,0,0,.6);padding:6px 12px;border-radius:8px}`;
   document.head.appendChild(css);
   const d = document.createElement('div'); d.id = 'mac'; d.className = 'hidden';
   d.innerHTML = `<div class="scr"><div class="wp" id="macWp"></div><div id="macView"></div></div><div class="closeMac" id="macClose">✕ Встать из-за компьютера (Esc)</div><div class="closeMac" id="macPull" style="top:54px">🔌 Выдернуть из розетки</div><div class="hidden" id="macWarn">👂 Слышны шаги! Выключай компьютер!</div>`;
   document.body.appendChild(d);
+  const cu = document.createElement('div'); cu.id = 'callUI'; cu.className = 'hidden'; cu.innerHTML = '<div id="callName"></div><button id="callEnd">Положить трубку</button>'; document.body.appendChild(cu); $('callEnd').onclick = endCall;
   $('macClose').onclick = closePC; $('macPull').onclick = pullPlug;
 }
 function wpCss() { const w = WALLS[PCS.wall]; return `linear-gradient(135deg,${w[0]},${w[1]} 60%,${w[2]})`; }
@@ -3476,8 +3496,117 @@ function openPC() {
   $('macWarn').classList.add('hidden'); $('mac').classList.remove('hidden'); $('macWp').style.background = wpCss(); $('hud').classList.add('hidden');
   PCS.unlocked ? macDesktop() : macLogin();
 }
+// звонок родителям: видно, как у них звонит телефон, они смотрят, кто это, и кричат
+let CALL = null; const callLog = {};
+function startCall(p) {
+  if (CALL || game.state !== 'pc') return; if (p === dad) smsEnd();
+  if (p.state === 'chase' || p.state === 'caughtPose') { callLog[p.kind] = 'не отвечает'; return macApp('call'); }
+  const sit = p.sit > .5; let dir = p.yaw, D = 1.1; // с какой стороны показать родителя, чтобы не мешали стены и мебель
+  find: for (const d of [1.75, 1.35, 1.05]) for (const a of sit ? [0, .4, -.4, .8, -.8] : [0, .5, -.5, 1, -1, 1.6, -1.6, 2.3, -2.3, 3.1]) if (segClear(p.x, p.z, p.x + Math.sin(p.yaw + a) * d, p.z + Math.cos(p.yaw + a) * d, .2, sit)) { dir = p.yaw + a; D = d; break find; }
+  CALL = { p, prev: p.state, t: 0, step: 0, ring: 0, dir, D, sit, fov: camera.fov, pos: camera.position.clone(), rot: camera.rotation.clone() };
+  p.state = 'phone'; p.speakCd = 12; caller = ['Сын', 'Бронислав']; drawPhone('call'); drawPro(); setFold(1); momPhone.visible = false;
+  $('mac').classList.add('hidden'); $('callUI').classList.remove('hidden'); $('callEnd').classList.remove('hidden'); $('callName').textContent = '📞 Звоним ' + (p.kind === 'mom' ? 'маме' : 'папе') + '...'; camera.fov = 55; camera.updateProjectionMatrix();
+}
+function callTick(dt) {
+  const C = CALL; if (!C) return; const p = C.p; if (p.state !== 'phone') return endCall();
+  C.t += dt; C.ring -= dt; if (C.ring <= 0 && C.t < 4.6) { C.ring = 1.5; sfxRing(); }
+  const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw), e = p.eyeY(), ph = p.kind === 'mom' ? momPhone : dadPhone, hold = () => { p.md.arms[1].el.add(ph); ph.position.set(0, -.3, .04); ph.rotation.set(Math.PI / 2, Math.PI, 0); };
+  if (C.step === 0 && C.t > 1) { C.step = 1; ph.visible = true; hold(); }
+  if (C.step === 1 && C.t > 2.6) { C.step = 2; scene.add(ph); ph.position.set(p.x + fx * .42, e - .28, p.z + fz * .42); ph.lookAt(p.x + fx * .2, e - .17, p.z + fz * .2); }
+  if (C.step === 2 && C.t > 4.8) { C.step = 3; hold(); $('callName').textContent = (p.kind === 'mom' ? '👩 Мама' : '👨 Папа') + ' на связи'; p.talkT = 4; speak(p.kind, 'Какого хрена этот сын не учит уроки, а звонит?!', 1, 5); }
+  if (C.step === 2) { camera.position.set(p.x + fx * .2, e - .17, p.z + fz * .2); camera.lookAt(ph.position); }
+  else { const k = C.step === 3 ? Math.max(.62, 1 - (C.t - 4.8) * .12) : 1, sh = C.step === 3 && p.talkT > 0 ? .008 : 0; camera.position.set(p.x + Math.sin(C.dir) * C.D * k + rand(-sh, sh), e + .02 + rand(-sh, sh), p.z + Math.cos(C.dir) * C.D * k); camera.lookAt(p.x, e - .12, p.z); }
+  if (C.t > 9.6 || (C.t > 8 && speechDone)) { sTone({ f: 480, dur: .18, gain: .08 }); sTone({ f: 480, dur: .18, gain: .08, delay: .3 }); endCall(); }
+}
+/* --- секретный аккаунт: папа думает, что ему пишет сестра Оля, а папа для неё — «брат мой любимый» --- */
+let acct = 0, SMS = null;
+const SMS_STEPS = { start: [['Привет', 'hi']], hi: [['До свидания', 'bye'], ['Пошли поговорим', 'talk']], talk: [['Ах ты дурак', 'fool'], ['До свидания, мой милый', 'bye2']] };
+const SMS_REPLY = { hi: 'Привет', bye: 'Пока', talk: 'Давай', bye2: 'Пока, Олечка! 😘' }, DAD_PH = { x: 18.95, z: 7.55 };
+function smsHtml() {
+  const S = SMS = SMS || { log: [], step: 'start', phase: 'idle', t: 0 }, busy = S.phase !== 'idle';
+  return `<div style="display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:12px;background:#fff"><div style="width:42px;height:42px;border-radius:50%;background:#ffd0dc;display:flex;align-items:center;justify-content:center;font-size:24px">👨</div><div><b style="font-size:17px">Брат мой любимый ❤️</b><br><span style="font-size:13px;color:${S.off ? '#c22' : '#2a9a4a'}">${S.off ? 'не в сети — напиши попозже' : S.phase === 'type' ? 'печатает...' : S.phase === 'walk' ? 'идёт за телефоном...' : S.phase === 'look' || S.phase === 'fool' ? 'читает сообщение...' : 'это папа · в сети'}</span></div></div>
+    <div id="smsLog" style="height:150px;overflow:auto;padding:8px 2px">${S.log.map(([me, t], i) => `<div ${S.pop && i === S.log.length - 1 ? 'class="smsPop" ' : ''}style="text-align:${me ? 'right' : 'left'};margin:5px 0"><span style="display:inline-block;padding:7px 14px;border-radius:16px;background:${me ? '#0a84ff' : '#e2e2e6'};color:${me ? '#fff' : '#111'}">${t}</span></div>`).join('') || '<div style="text-align:center;color:#888;font-size:13px;margin-top:50px">С этого аккаунта звонить нельзя — можно только писать</div>'}${S.phase === 'type' ? '<div class="smsDots"><i></i><i></i><i></i></div>' : ''}</div>
+    <div style="text-align:center;min-height:44px">${busy ? '' : SMS_STEPS[S.step].map(([t, k]) => `<button class="btn2" data-sms="${k}" style="font-size:16px">${t}</button>`).join('')}</div>`;
+}
+function smsSend(text, k) {
+  const S = SMS; if (!S || S.phase !== 'idle' || game.state !== 'pc' || CALL) return;
+  S.off = dad.state !== 'chat' && (dad.state !== 'task' || callComing(dad) || game.alarm > 0); if (S.off) return macApp('call');
+  S.log.push([1, text]); S.next = k; S.t = S.n = S.key = 0; S.pop = false; S.phase = k === 'hi' ? 'walk' : k === 'fool' ? 'fool' : 'type'; sTone({ f: 900, f2: 1300, dur: .12, gain: .07 }); drawProChat(S.log); macApp('call');
+  if (k === 'hi') { dad.state = 'chat'; dad.goTo(DAD_PH.x, DAD_PH.z); scene.add(dadPhone); dadPhone.position.set(19.5, .53, 7.55); dadPhone.rotation.set(-Math.PI / 2, 0, -Math.PI / 2); dadPhone.visible = true; }
+}
+const sfxDing = () => { sTone({ f: 1320, dur: .5, gain: .14 }); sTone({ f: 1760, dur: .7, gain: .12, delay: .12 }); };
+const dadHold = () => { dad.md.arms[1].el.add(dadPhone); dadPhone.position.set(0, -.3, .04); dadPhone.rotation.set(Math.PI / 2, Math.PI, 0); dadPhone.visible = true; };
+function smsEnd() { // разговор закончен или ты встал из-за компьютера
+  if (!SMS) return; SMS.phase = 'idle'; SMS.step = 'start'; dadPhone.visible = false; dad.md.arms[1].el.add(dadPhone); if (dad.state === 'chat') dad.nextTask();
+}
+function smsDraw(note) { // если мессенджер закрыт, новое сообщение всплывает в углу экрана
+  if ($('msgr')) return macApp('call'); if (!note || $('mac').classList.contains('hidden') || !PCS.unlocked) return; $('macNote')?.remove();
+  const n = document.createElement('div'); n.id = 'macNote'; n.className = 'smsPop'; n.innerHTML = `<b>💬 Брат мой любимый ❤️</b><br>${note}`; n.onclick = () => { n.remove(); macApp('call'); }; $('macView').appendChild(n); setTimeout(() => n.remove(), 5000);
+}
+function smsTick(dt) { // папу не видно: слышно, как он говорит и печатает, а ответ приходит на экран
+  const S = SMS; if (!S || (S.phase === 'idle' && S.step === 'start')) return;
+  if (dad.state !== 'chat') { smsEnd(); S.off = true; return smsDraw(); } // папу отвлекли
+  S.t += dt; if (S.phase !== 'idle') mom.speakCd = dad.speakCd = Math.max(mom.speakCd, 4); const go = ph => { S.phase = ph; S.t = S.n = 0; smsDraw(); };
+  if (S.phase === 'walk') {
+    if (S.t > 5) { dad.seat = null; dad.sit = dad.sitTarget = 0; dad.dest = null; dad.x = DAD_PH.x; dad.z = DAD_PH.z; }
+    if (S.t > 1.5 && !dad.dest && !dad.seat) go('look');
+  } else if (S.phase === 'look') {
+    if (S.n === 0) { S.n = 1; dadHold(); dad.talkT = 2; speak('dad', 'О! Сестра Оля написала!', .8, 2.4); }
+    if (S.t > 2.6) go('type');
+  } else if (S.phase === 'type') {
+    const txt = SMS_REPLY[S.next]; S.key -= dt;
+    if (S.key <= 0 && S.t < 2) { S.key = rand(.1, .24); sNoise({ dur: .03, freq: rand(2400, 3400), gain: .22 }); sTone({ f: rand(1000, 1250), dur: .03, gain: .05 }); } // стучит по экрану
+    if (S.n === 0 && S.t > .5) { S.n = 1; dad.talkT = 1.4; speak('dad', txt.replace(/ 😘/, ''), .8, 1.6); } // пишет и сам себе диктует
+    if (S.t > 2.3) { S.log.push([0, txt]); S.pop = true; drawProChat(S.log); sfxDing(); S.phase = 'idle'; S.step = SMS_STEPS[S.next] ? S.next : 'start'; if (S.step === 'start') smsEnd(); smsDraw(txt); }
+  } else if (S.phase === 'fool' && S.t > 1.5) startSmash();
+}
+/* --- концовка «Папа разбил телефон» --- */
+function startSmash() {
+  if (SMS) SMS.phase = 'idle'; pcMusicStop(); $('mac').classList.add('hidden'); $('callUI').classList.add('hidden'); $('hud').classList.add('hidden'); $('toast').style.opacity = 0; $('danger').style.opacity = 0; $('cine').classList.remove('hidden'); $('skipBtn').classList.add('hidden');
+  game.state = 'smash'; game.ending = 'phone'; game.smash = { t: 0, n: 0, parts: [] }; camera.fov = 55; camera.updateProjectionMatrix();
+  Object.assign(dad, { x: 17.9, z: 9.4, yaw: -Math.PI / 2, sit: 0, sitTarget: 0, seat: null, dest: null, state: 'chat', curSpeed: 0, headTarget: 0, susp: 0, talkT: 4, angry: true });
+  drawProChat(SMS && SMS.log.length ? SMS.log : [[1, 'Привет'], [0, 'Привет'], [1, 'Пошли поговорим'], [0, 'Давай'], [1, 'Ах ты дурак']]); dadHold(); speak('dad', 'Я дурак?! Ах так! Всё, я обиделся! Заблокирую!', 1, 4.4);
+}
+function smashTick(dt) {
+  const S = game.smash, at = (t, n) => S.t > t && S.n === n && (S.n++, true), arm = dad.md.arms[1]; S.t += dt; dad.talkT -= dt; dad.anim = 'phonelook'; dad.animate(dt); mom.animate(dt);
+  const front = (d, sh = 0) => { camera.position.set(dad.x - d + rand(-sh, sh), 1.62 + rand(-sh, sh), dad.z + .25); camera.lookAt(dad.x, 1.5, dad.z); };
+  if (S.t < 5.4) {
+    if (at(2.6, 0)) { sTone({ f: 500, f2: 200, dur: .3, type: 'square', gain: .08, lp: 1500 }); $('callName').textContent = '🚫 Папа заблокировал Сестру Олю'; $('callUI').style.top = '13vh'; $('callEnd').classList.add('hidden'); $('callUI').classList.remove('hidden'); }
+    front(S.t < 4.2 ? 1.75 - S.t * .1 : 2.7, dad.talkT > 0 ? .008 : 0); if (S.t > 4.2) { $('callUI').classList.add('hidden'); $('callUI').style.top = ''; arm.shd.rotation.x = -2.7; arm.el.rotation.x = -.5; scene.add(dadPhone); arm.el.updateWorldMatrix(true, false); dadPhone.position.copy(arm.el.localToWorld(new THREE.Vector3(0, -.36, 0))); dadPhone.position.x -= .08; dadPhone.position.y += .06; dadPhone.rotation.set(0, -Math.PI / 2, .3, 'YXZ'); } // замахнулся
+  } else if (S.t < 5.85) {
+    if (at(5.4, 1)) { dadPhone.rotation.order = 'XYZ'; S.from = dadPhone.position.clone(); sNoise({ dur: .3, freq: 1200, gain: .2 }); }
+    const k = (S.t - 5.4) / .45; dadPhone.position.set(lerp(S.from.x, 16.9, k), lerp(S.from.y, .03, k * k), lerp(S.from.z, 9.5, k)); dadPhone.rotation.set(S.t * 22, S.t * 9, 0); arm.shd.rotation.x = lerp(-2.7, -.6, Math.min(1, k * 2)); arm.el.rotation.x = 0;
+    camera.position.set(15.2, .9, 10.5); camera.lookAt(17.2, 1.1, 9.4);
+  } else {
+    if (at(5.85, 2)) {
+      drawProChat(SMS && SMS.log.length ? SMS.log : [[1, 'Ах ты дурак']], true); dadPhone.position.set(16.9, .035, 9.5); dadPhone.rotation.set(-Math.PI / 2, 0, -1.2); sNoise({ dur: .35, freq: 5200, type: 'highpass', gain: .5 }); sNoise({ dur: .2, freq: 300, gain: .5 });
+      for (let i = 0; i < 9; i++) sTone({ f: rand(2200, 5200), dur: rand(.1, .4), gain: .06, delay: rand(0, .35) });
+      const gm = new THREE.MeshBasicMaterial({ color: 0xdfefff, side: THREE.DoubleSide, transparent: true, opacity: .85 });
+      for (let i = 0; i < 46; i++) { const g = new THREE.BufferGeometry(), q = rand(.005, .016); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, q, 0, rand(0, q), rand(0, q), q * .3, q], 3)); const m = new THREE.Mesh(g, gm); m.position.set(16.9, .05, 9.5); scene.add(m); S.parts.push({ m, vx: rand(-1.1, 1.1), vy: rand(.6, 2.6), vz: rand(-1.1, 1.1) }); }
+    }
+    for (const q of S.parts) if (q.m.position.y > .012 || q.vy > 0) { q.vy -= 7 * dt; q.m.position.x += q.vx * dt; q.m.position.y = Math.max(.012, q.m.position.y + q.vy * dt); q.m.position.z += q.vz * dt; q.m.rotation.x += 9 * dt; q.m.rotation.z += 7 * dt; }
+    if (S.t < 8.6) { const k = clamp((S.t - 5.85) / 2.6, 0, 1); camera.position.set(lerp(16.6, 16.8, k), lerp(.42, .2, k), lerp(9.78, 9.6, k)); camera.lookAt(16.9, .03, 9.5); }
+    else { if (at(8.6, 3)) { dad.angry = false; dad.talkT = 3.4; speak('dad', 'Ой... Мой айфон! Пятнадцатый Про!', 1, 4); } front(1.8); arm.shd.rotation.x = -.2; arm.el.rotation.x = -.2; }
+    if (S.t > 12.6 && $('endScreen').classList.contains('hidden')) { sfx.win(); showEnd(true); }
+  }
+}
+const callComing = p => p.state === 'task' && p.task && p.task.special === 'callcheck';
+function judgeCall(p) { // пришли после звонка: всё выключено, шкафы закрыты и ты учишь уроки — значит, звонили мошенники
+  const m = p.kind === 'mom', here = roomAt(player.x, player.z) === 'kid' && player.level === 0 && (!game.hidden || game.hidden === HIDES.bed);
+  const open = PCS.cabOpen || HIDES.kidWardrobe.left || HIDES.parentsWardrobe.left, study = game.book && game.sit && !game.sit.out; callLog[p.kind] = '';
+  if (here && !PCS.on && !open && study) { callLog[p.kind] = 'думает, что это мошенники 😎'; p.say('Мошенники, что ли?..', 1); toast((m ? 'Мама поверила' : 'Папа поверил') + ', что звонил не ты! 😎', 4); return; }
+  const why = PCS.on ? 'Компьютер включён!' : open ? 'Шкаф открыт!' : 'Уроки не учишь!';
+  if (blind()) { p.say(why + ' Значит, это ты звонил!', 1); return; }
+  if (!here) { if (game.alarm > 0) p.say('И где же он?!', 1); else triggerAlarm(p, 'Звонит, а самого нет?! Бронислав!', (m ? 'Мама пришла' : 'Папа пришёл') + ', а тебя в комнате нет! Родители ищут тебя! 😱'); return; }
+  if (game.state === 'pc') closePC(); if (PCS.on) pcOff(); toast(why + ' Родители поняли, что звонил ты 😱', 2.3); caught(p, why + ' Значит, это ты звонил!');
+}
+function endCall() {
+  const C = CALL; if (!C) return; CALL = null; if (C.p.state === 'phone') { if (C.step === 3) { C.p.nextTask(callTask(C.p.kind)); callLog[C.p.kind] = 'идёт к тебе! 😡 Выключай всё и садись за уроки!'; } else C.p.state = C.prev; } C.p.speakCd = 2; caller = ['Марья', 'Ивановна']; momPhone.visible = dadPhone.visible = false; phoneToHand(); dad.md.arms[1].el.add(dadPhone);
+  camera.position.copy(C.pos); camera.rotation.copy(C.rot); camera.fov = C.fov; camera.updateProjectionMatrix(); $('callUI').classList.add('hidden');
+  if (game.state === 'pc') { $('mac').classList.remove('hidden'); macApp('call'); }
+}
 function closePC() {
-  if (game.state !== 'pc') return; $('mac').classList.add('hidden'); $('hud').classList.remove('hidden');
+  if (game.state !== 'pc') return; endCall(); smsEnd(); $('mac').classList.add('hidden'); $('hud').classList.remove('hidden');
   game.state = 'playing'; clock.getDelta(); lockAndPlay();
 }
 function macLogin() {
@@ -3494,6 +3623,7 @@ function macDesktop() {
       <div class="app" data-a="settings" style="background:linear-gradient(#c7c7cc,#8e8e93)">⚙️<span>Настройки</span></div>
       <div class="app" data-a="music" style="background:linear-gradient(#ff5e7e,#ff2d55)">🎵<span>Музыка</span></div>
       <div class="app" data-a="term" style="background:linear-gradient(#3a3a3c,#111)"><b style="color:#fff;font-family:Menlo,monospace;font-size:22px">&gt;_</b><span>Терминал</span></div>
+      <div class="app" data-a="call" style="background:linear-gradient(#6ee787,#1fa84a)">📞<span>Мессенджер</span></div>
       <div class="app" data-a="off" style="background:linear-gradient(#ff6961,#d70015)">⏻<span>Выключить</span></div>
     </div>`;
   $('macView').querySelectorAll('.app').forEach(a => a.onclick = () => macApp(a.dataset.a));
@@ -3525,6 +3655,14 @@ function macApp(a) {
     macWin('Терминал — bronislav@iMac', `<div class="out" id="tOut"><div>macOS 27 — Терминал. Напиши /help, чтобы увидеть команды.</div></div><div>bronislav@iMac ~ % <input id="tIn" autocomplete="off" spellcheck="false"></div>`, 'term');
     const inp = $('tIn'); setTimeout(() => inp.focus(), 50);
     inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { termRun(inp.value); inp.value = ''; } if (e.key === 'Escape') closePC(); };
+  } else if (a === 'call') {
+    const head = `<div id="msgr" style="display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px"><span style="flex:1">Аккаунт: <b>${acct ? '👩 Сестра Оля' : '👦 Бронислав'}</b></span><button class="btn2 g" id="acctBtn" style="margin:0">🔄 ${acct ? 'Вернуться в свой аккаунт' : 'Войти в другой аккаунт'}</button></div>`;
+    const row = (k, ic, name) => `<div style="display:flex;align-items:center;gap:14px;padding:12px;border-radius:12px;background:#fff;margin-bottom:10px"><div style="width:54px;height:54px;border-radius:50%;background:${k === 'mom' ? '#ffd0e4' : '#cfe0ff'};display:flex;align-items:center;justify-content:center;font-size:32px">${ic}</div><div style="flex:1"><b style="font-size:18px">${name}</b><br><span style="font-size:13px;color:${callLog[k] ? '#c22' : '#2a9a4a'}">${callLog[k] || 'в сети'}</span></div><button class="btn2" data-call="${k}" style="background:#1fa84a;font-size:16px;margin:0">📞 Позвонить</button></div>`;
+    macWin('Мессенджер', head + (acct ? smsHtml() : row('mom', '👩', 'Мама') + row('dad', '👨', 'Папа') + '<div style="font-size:13px;color:#777;text-align:center">С этого аккаунта писать нельзя — можно только звонить</div>'));
+    $('acctBtn').onclick = () => { if (SMS && SMS.phase !== 'idle') return; acct = 1 - acct; sTone({ f: 700, dur: .08, gain: .06 }); macApp('call'); };
+    $('macWin').querySelectorAll('[data-call]').forEach(b => b.onclick = () => startCall(b.dataset.call === 'mom' ? mom : dad));
+    $('macWin').querySelectorAll('[data-sms]').forEach(b => b.onclick = () => smsSend(b.textContent, b.dataset.sms));
+    const sl = $('smsLog'); if (sl) sl.scrollTop = 1e5;
   } else if (a === 'off') {
     pcOff(); closePC(); toast('Компьютер выключен');
   }
@@ -3574,8 +3712,10 @@ function pcBust(p) {
   return true;
 }
 function pcSee(p, dt) { // есть чуть больше секунды, чтобы успеть его выключить
+  if (CALL || (SMS && SMS.phase === 'fool')) return; // пока показывают звонок, не ловим
+  if (callComing(p)) p.pcT = -9; // идёт узнать, кто звонил: решит, когда подойдёт
   p.pcT = PCS.on && p.state !== 'chase' && p.state !== 'caughtPose' && roomAt(p.x, p.z) === 'kid' ? (p.pcT || 0) + dt : 0; if (p.pcT > 1.3) { p.pcT = 0; pcBust(p); }
-  if (game.state === 'pc') $('macWarn').classList.toggle('hidden', blind() || !parents.some(q => q.curSpeed > 0 && (q.state === 'investigate' || (q.task && q.task.special === 'bedcheck')) && Math.hypot(q.x - 5.9, q.z - 2.6) < 7));
+  if (game.state === 'pc') $('macWarn').classList.toggle('hidden', blind() || !parents.some(q => q.curSpeed > 0 && (q.state === 'investigate' || (q.task && ['bedcheck', 'callcheck'].includes(q.task.special))) && Math.hypot(q.x - 5.9, q.z - 2.6) < 7));
 }
 function winterTick(dt) {
   snowFall.uniforms.uTime.value += dt; snowFall.uniforms.uCenter.value.copy(camera.position); sky.position.copy(camera.position);
@@ -3901,20 +4041,21 @@ function fitUV(geo, w, h) { const p = geo.attributes.position, uv = geo.attribut
 // Раскрыт: большой внутренний экран 7,6″ на обе половинки. Петля — посередине (ось Y).
 const DUO = { W: .081, H: .12, t: .0047, fold: 1 }; // одна половинка: ширина × высота × толщина
 const coverCanvas = cnv(410, 600), innerCanvas = cnv(820, 600);
+let caller = ['Марья', 'Ивановна'];
 function callUI(g, w, h, mode, big) {
   const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#6a5a8a'); gr.addColorStop(.5, '#2e3d62'); gr.addColorStop(1, '#141c2c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(255,255,255,${.03 + i * .008})`; g.beginPath(); g.arc((i * 137) % w, (i * 251) % h, 70 + i * 18, 0, 7); g.fill(); }
   g.fillStyle = '#000'; if (!big) { g.beginPath(); g.roundRect ? g.roundRect(22, 40, 26, 92, 13) : g.rect(22, 40, 26, 92); g.fill(); } // «островок» — вертикально сбоку
-  g.fillStyle = '#fff'; g.font = '600 18px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText('16:05', big ? 36 : 64, 38); g.textAlign = 'right'; g.fillText('▮▮▮  ◔', w - 28, 38);
+  g.fillStyle = '#fff'; g.font = '600 18px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText(hhmm().replace('07', '05'), big ? 36 : 64, 38); g.textAlign = 'right'; g.fillText('▮▮▮  ◔', w - 28, 38);
   g.textAlign = 'center'; const cx = w / 2;
   if (big) { // внутренний экран: фото контакта слева, кнопки справа
     g.fillStyle = '#e8b07a'; g.beginPath(); g.arc(w * .3, h * .42, 92, 0, 7); g.fill(); g.fillStyle = '#5a3a2a'; g.beginPath(); g.arc(w * .3, h * .38, 92, Math.PI, 0); g.fill();
-    g.fillStyle = '#fff'; g.font = '300 44px -apple-system, Helvetica, Arial'; g.fillText('Марья Ивановна', w * .3, h * .72); g.font = '20px -apple-system, Helvetica, Arial'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(mode === 'call' ? 'мобильный' : '00:12', w * .3, h * .79);
+    g.fillStyle = '#fff'; g.font = '300 44px -apple-system, Helvetica, Arial'; g.fillText(caller.join(' '), w * .3, h * .72); g.font = '20px -apple-system, Helvetica, Arial'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(mode === 'call' ? 'мобильный' : '00:12', w * .3, h * .79);
     if (mode === 'call') { g.fillStyle = '#ff3b30'; g.beginPath(); g.arc(w * .62, h * .62, 46, 0, 7); g.fill(); g.fillStyle = '#34c759'; g.beginPath(); g.arc(w * .82, h * .62, 46, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = '18px Arial'; g.fillText('Отклонить', w * .62, h * .76); g.fillText('Принять', w * .82, h * .76); g.font = '40px Arial'; g.fillText('✆', w * .82, h * .64); }
     else { g.fillStyle = '#ff3b30'; g.beginPath(); g.arc(w * .72, h * .62, 46, 0, 7); g.fill(); }
     return;
   }
-  g.font = '300 38px -apple-system, Helvetica, Arial'; g.fillText('Марья', cx, 150); g.fillText('Ивановна', cx, 194); g.font = '18px -apple-system, Helvetica, Arial'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(mode === 'call' ? 'мобильный' : '00:12', cx, 228);
+  g.font = '300 38px -apple-system, Helvetica, Arial'; g.fillText(caller[0], cx, 150); g.fillText(caller[1], cx, 194); g.font = '18px -apple-system, Helvetica, Arial'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText(mode === 'call' ? 'мобильный' : '00:12', cx, 228);
   if (mode === 'call') {
     g.fillStyle = 'rgba(255,255,255,.18)'; for (const x of [cx - 95, cx + 95]) { g.beginPath(); g.arc(x, 380, 26, 0, 7); g.fill(); }
     g.fillStyle = '#fff'; g.font = '15px -apple-system, Helvetica, Arial'; g.fillText('Напомнить', cx - 95, 428); g.fillText('Сообщение', cx + 95, 428); g.font = '22px Arial'; g.fillText('⏰', cx - 95, 388); g.fillText('💬', cx + 95, 388);
@@ -3986,6 +4127,44 @@ setFold(1);
 drawPhone('call');
 function phoneToHand() { setFold(1); mom.md.arms[1].el.add(momPhone); momPhone.position.set(0, -.3, .04); momPhone.rotation.set(Math.PI / 2, Math.PI, 0); momPhone.scale.setScalar(1); }
 phoneToHand(); momPhone.visible = false;
+/* папин iPhone 15 Pro: 70,6 × 146,6 × 8,25 мм, натуральный титан */
+const dadPhone = new THREE.Group(), proCanvas = cnv(440, 914), proTex = new THREE.CanvasTexture(proCanvas[0]); proTex.colorSpace = THREE.SRGBColorSpace; proTex.anisotropy = MAXANI;
+function drawPro() { // входящий звонок на экране
+  const [, g] = proCanvas, w = 440, h = 914, gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5b6b7c'); gr.addColorStop(.5, '#34424f'); gr.addColorStop(1, '#141a20'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#000'; g.beginPath(); g.roundRect ? g.roundRect(155, 24, 130, 38, 19) : g.rect(155, 24, 130, 38); g.fill(); // Dynamic Island
+  g.fillStyle = '#fff'; g.font = '600 24px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText(hhmm().replace('07', '05'), 46, 52); g.textAlign = 'right'; g.fillText('5G ▮▮', w - 36, 52); g.textAlign = 'center';
+  g.font = '24px -apple-system, Helvetica, Arial'; g.fillStyle = 'rgba(255,255,255,.75)'; g.fillText('мобильный', w / 2, 130); g.fillStyle = '#fff'; g.font = '600 54px -apple-system, Helvetica, Arial'; g.fillText('Сын', w / 2, 192); g.fillText('Бронислав', w / 2, 252);
+  for (const [x, c, t] of [[110, '#ff3b30', 'Отклонить'], [330, '#34c759', 'Принять']]) { g.fillStyle = c; g.beginPath(); g.arc(x, 760, 52, 0, 7); g.fill(); g.save(); g.translate(x, 760); if (x < 200) g.rotate(2.36); g.fillStyle = '#fff'; g.font = '52px Arial'; g.fillText('✆', 0, 18); g.restore(); g.fillStyle = '#fff'; g.font = '21px -apple-system, Helvetica, Arial'; g.fillText(t, x, 846); }
+  g.fillRect(150, 892, 140, 6); proTex.needsUpdate = true;
+}
+function drawProChat(log, crack) { // переписка: папа думает, что пишет его сестра Оля
+  const [, g] = proCanvas, w = 440, h = 914; g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#f1f1f4'; g.fillRect(0, 0, w, 196);
+  g.fillStyle = '#000'; g.beginPath(); g.roundRect ? g.roundRect(155, 24, 130, 38, 19) : g.rect(155, 24, 130, 38); g.fill(); g.font = '600 24px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText(hhmm().replace('07', '08'), 46, 52); g.textAlign = 'center';
+  g.fillStyle = '#ffb0c4'; g.beginPath(); g.arc(w / 2, 110, 34, 0, 7); g.fill(); g.font = '34px Arial'; g.fillStyle = '#d22'; g.fillText('♥', w / 2, 122); g.fillStyle = '#111'; g.font = '600 26px -apple-system, Helvetica, Arial'; g.fillText('Сестра Оля', w / 2, 178);
+  log.slice(-5).forEach(([me, txt], i) => { // me — написала «Оля»: у папы это серый пузырь слева
+    const y = 226 + i * 104; let f = 36; g.font = f + 'px -apple-system, Helvetica, Arial'; while (g.measureText(txt).width > 330 && f > 20) g.font = --f + 'px -apple-system, Helvetica, Arial';
+    const bw = g.measureText(txt).width + 44, x = me ? 20 : w - 20 - bw; g.fillStyle = me ? '#e6e6ea' : '#0a84ff'; g.beginPath(); g.roundRect ? g.roundRect(x, y, bw, 78, 34) : g.rect(x, y, bw, 78); g.fill(); g.fillStyle = me ? '#111' : '#fff'; g.textAlign = 'left'; g.fillText(txt, x + 22, y + 51);
+  });
+  if (crack) {
+    g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.92)';
+    for (let i = 0; i < 22; i++) { let a = i / 22 * 6.28 + rand(-.1, .1), x = 290, y = 330; g.lineWidth = rand(1.5, 4); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 9; k++) { a += rand(-.35, .35); x += Math.cos(a) * rand(30, 90); y += Math.sin(a) * rand(30, 90); g.lineTo(x, y); } g.stroke(); }
+    for (const q of [34, 80, 150]) { g.lineWidth = 2.5; g.beginPath(); for (let i = 0; i <= 14; i++) { const a = i / 14 * 6.28, k = q * rand(.8, 1.2); g[i ? 'lineTo' : 'moveTo'](290 + Math.cos(a) * k, 330 + Math.sin(a) * k); } g.stroke(); }
+  }
+  proTex.needsUpdate = true;
+}
+{
+  const W = .0706, Hh = .1466, t = .00825, R = .0112, env = PHONE_ENV, ti = new THREE.MeshPhysicalMaterial({ color: 0xb9b0a4, metalness: 1, roughness: .34, envMap: env, envMapIntensity: 1.2 }), back = new THREE.MeshPhysicalMaterial({ color: 0x9d968b, roughness: .42, clearcoat: .5, clearcoatRoughness: .35, envMap: env }), black = new THREE.MeshPhysicalMaterial({ color: 0x050507, roughness: .04, clearcoat: 1, envMap: env }), lensM = new THREE.MeshPhysicalMaterial({ color: 0x0a0d18, roughness: .03, clearcoat: 1, envMap: env, envMapIntensity: 1.6, iridescence: .6 });
+  const face = (m, d, z, r = R) => { const q = new THREE.Mesh(new THREE.ShapeGeometry(rr4(-W / 2 + d, -Hh / 2 + d, W / 2 - d, Hh / 2 - d, r - d, r - d), 14), m); q.position.z = z; dadPhone.add(q); return q; };
+  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(rr4(-W / 2 + .0008, -Hh / 2 + .0008, W / 2 - .0008, Hh / 2 - .0008, R, R), { depth: t - .0016, bevelEnabled: true, bevelThickness: .0008, bevelSize: .0008, bevelSegments: 4, curveSegments: 16 }), [back, ti]); body.position.z = -t / 2 + .0008; dadPhone.add(body);
+  face(black, .0007, t / 2 + .0001); const scr = face(new THREE.MeshBasicMaterial({ map: proTex, toneMapped: false }), .0021, t / 2 + .0003); mapUV(scr.geometry, -W / 2 + .0021, W / 2 - .0021, -Hh / 2 + .0021, Hh / 2 - .0021, 0, 1);
+  const bx = W / 2 - .0215, by = Hh / 2 - .0215, plate = new THREE.Mesh(new THREE.ExtrudeGeometry(rr4(-.0185, -.0185, .0185, .0185, .009, .009), { depth: .0012, bevelEnabled: true, bevelThickness: .0004, bevelSize: .0004, bevelSegments: 3, curveSegments: 12 }), back); plate.position.set(bx, by, -t / 2 - .0014); dadPhone.add(plate);
+  const disc = (m, rad, x, y, z) => { const q = new THREE.Mesh(new THREE.CircleGeometry(rad, 32), m); q.rotation.y = Math.PI; q.position.set(bx + x, by + y, z); dadPhone.add(q); };
+  for (const [x, y] of [[.0082, .0086], [.0082, -.0086], [-.0086, 0]]) { const ring = new THREE.Mesh(new THREE.CylinderGeometry(.0079, .0079, .0026, 36), ti); ring.rotation.x = Math.PI / 2; ring.position.set(bx + x, by + y, -t / 2 - .0028); dadPhone.add(ring); disc(black, .0070, x, y, -t / 2 - .0042); disc(lensM, .0046, x, y, -t / 2 - .0043); disc(new THREE.MeshBasicMaterial({ color: 0x1a2a55 }), .0018, x, y, -t / 2 - .0044); }
+  disc(new THREE.MeshStandardMaterial({ color: 0xfff4d8, emissive: 0x332a10 }), .0029, -.0086, .0126, -t / 2 - .002); disc(black, .0029, -.0086, -.0126, -t / 2 - .002); // вспышка и лидар
+  for (const [x, y, l] of [[-1, .041, .004], [-1, .027, .008], [-1, .012, .008], [1, .02, .014]]) { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.0011, l, 4, 10), ti); b.position.set(x * (W / 2 + .0002), y, 0); dadPhone.add(b); } // кнопка действия, громкость, питание
+  const port = new THREE.Mesh(new THREE.CapsuleGeometry(.0014, .0062, 4, 10), M.black); port.rotation.z = Math.PI / 2; port.position.y = -Hh / 2 - .0002; port.scale.z = .6; dadPhone.add(port); // USB-C
+  dadPhone.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = false; }); dad.md.arms[1].el.add(dadPhone); dadPhone.visible = false;
+}
 
 
 const TALKER = { teacher: A.teacher, phone: null, bron: A.bron, vanya: A.vanya };
@@ -4404,7 +4583,7 @@ game.state = 'menu';
 if (sessionStorage.getItem('pdr-auto')) { sessionStorage.removeItem('pdr-auto'); $('menu').classList.remove('hidden'); $('playBtn').textContent = 'ИГРАТЬ СНОВА'; }
 else $('menu').classList.remove('hidden');
 loop();
-window.__game = { setNight, toggleFlash, hemi, moon, flash, nightLamps, makeNoise, plugPC, setDiff: k => { DIFF = DIFFS[k]; }, hideIn, unhide, bookIt, bookSpot, useIt, sitDown, mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
+window.__game = { smsSend, startSmash, watchEnding, dadPhone, startCall, macApp, openPC, setNight, toggleFlash, hemi, moon, flash, nightLamps, makeNoise, plugPC, setDiff: k => { DIFF = DIFFS[k]; }, hideIn, unhide, bookIt, bookSpot, useIt, sitDown, mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
 </script>
 </body>
 </html>
