@@ -185,6 +185,7 @@ html{overscroll-behavior:none}canvas{touch-action:none}
 .touch .btn{padding:11px 24px;font-size:18px;margin:6px;touch-action:manipulation}
 .touch .story{font-size:14px;margin:10px auto 6px}
 .touch #menu h1{font-size:clamp(30px,6.5vw,60px)}
+#nightBtn{border-color:#c9b6ff;color:#e6dcff;margin-left:10px}#nightBtn.on{background:#c9b6ff;color:#1a0f3a}#tFlash{right:calc(var(--sr) + 164px);bottom:calc(var(--up) + 8px)}
 #diffInfo{font-size:14px;color:#ffe27a;min-height:20px;margin:4px 12px 2px;text-align:center}.diff button[data-d=extreme]{border-color:#ff7a5a;color:#ffc9b8}.diff button[data-d=extreme].on{background:#ff6a45;color:#2a0600}
 .touch .diff{flex-wrap:wrap}.touch .diff button{font-size:14px;padding:8px 14px}
 .touch .controls{font-size:12px;margin-top:8px}
@@ -245,7 +246,7 @@ html{overscroll-behavior:none}canvas{touch-action:none}
   <div id="adminTag" class="hidden">ADMIN</div>
   <button id="adminGameBtn" class="hidden" type="button" aria-label="Админ-панель" title="Админ-панель (P)"><svg aria-hidden="true"><use href="#adminLogo"/></svg></button>
   <div id="touchUI"><div id="joy"><i></i></div>
-    <button id="tAct" aria-label="Действие">✋</button><button id="tRun" aria-label="Бежать">🏃</button><button id="tCrouch" aria-label="Присесть">🧎</button><button id="tBall" aria-label="Бросить мячик">⚽</button><button id="tAlt" class="hidden" aria-label="Подложить подушки">🛏️</button>
+    <button id="tAct" aria-label="Действие">✋</button><button id="tRun" aria-label="Бежать">🏃</button><button id="tCrouch" aria-label="Присесть">🧎</button><button id="tBall" aria-label="Бросить мячик">⚽</button><button id="tFlash" class="hidden" aria-label="Фонарик">🔦</button><button id="tAlt" class="hidden" aria-label="Подложить подушки">🛏️</button>
     <button id="tPause" aria-label="Пауза">⏸</button><button id="tSpawn" class="hidden" aria-label="Создать предмет">📦</button><button id="tUp" class="hidden" aria-label="Вверх">⬆️</button><button id="tDown" class="hidden" aria-label="Вниз">⬇️</button><button id="tLand" class="hidden" aria-label="Приземлиться">🛬</button>
   </div>
   <div id="bottom">
@@ -271,6 +272,7 @@ html{overscroll-behavior:none}canvas{touch-action:none}
     <button data-d="normal" class="on">Нормальный</button>
     <button data-d="hard">Сложный</button>
     <button data-d="extreme">🔥 Экстрим</button>
+    <button id="nightBtn" aria-pressed="false">🌙 Ночь</button>
   </div>
   <div id="diffInfo"></div>
   <div><button class="btn" id="playBtn">ИГРАТЬ</button><button class="btn" id="endingsBtn" style="background:linear-gradient(#cfe6ff,#7fb8ff);box-shadow:0 5px 0 #2a5a9a">🏆 КОНЦОВКИ</button><button class="btn blue hidden" id="adminBtn"><svg class="ap-ico" aria-hidden="true"><use href="#adminLogo"/></svg>АДМИН-ПАНЕЛЬ</button></div>
@@ -282,6 +284,7 @@ html{overscroll-behavior:none}canvas{touch-action:none}
     <b>E</b><span>взять / спрятаться / открыть</span>
     <b>R</b><span>подложить подушки под одеяло</span>
     <b>ЛКМ / G</b><span>бросить мячик, чтобы отвлечь</span>
+    <b>F</b><span>фонарик (ночью)</span>
     <b>M</b><span>звук вкл/выкл</span>
     <b>Esc</b><span>пауза</span>
   </div>
@@ -407,6 +410,7 @@ const DIFFS = { // tries — попытки, checks — ходят провер�
   hard:   { range: 1.2,  rate: 1.45, chase: 1.1, tries: 1, hear: 1.6, checks: true, cabs: true, label: 'Сложный', info: '❤️ 1 попытка. Родители лучше слышат и замечают открытые шкафы.' },
   extreme: { range: 1.3, rate: 1.6, chase: 1.14, tries: 1, hear: 1.9, checks: true, cabs: true, every: 30, pcOn: true, label: 'Экстрим', info: '❤️ 1 попытка. Проверка каждые 5 минут, и родители прибегают даже на звук включения компьютера!' },
 };
+let nightOn = sessionStorage.getItem('pdr-night') === '1';
 let DIFF = DIFFS[sessionStorage.getItem('pdr-diff') || 'normal'] || DIFFS.normal;
 
 /* ============================ RENDERER ============================ */
@@ -2212,7 +2216,7 @@ const game = { state: 'loading', t: 0, alarm: 0, hidden: null, decoy: false, spo
 const player = { fy: 0, vy: 0, landing: false, level: 0, x: 1.55, z: 1.6, vx: 0, vz: 0, yaw: 0, pitch: 0, h: 1.25, crouch: false, stamina: 1, bob: 0, stepAcc: 0, speed: 0, running: false };
 const keysDown = {};
 
-const flash = new THREE.SpotLight(0xfff4dd, 0, 16, .42, .45, 2); flash.position.set(.12, -.12, 0); camera.add(flash); camera.add(flash.target); flash.target.position.set(0, 0, -3);
+const flash = new THREE.SpotLight(0xfff4dd, 0, 18, .46, .6, 1.5); flash.position.set(.12, -.12, 0); camera.add(flash); camera.add(flash.target); flash.target.position.set(0, 0, -3);
 
 function hideIn(spot) {
   if (game.hidden) return;
@@ -2479,7 +2483,7 @@ class Parent {
     if (roomAt(player.x, player.z) === 'kid' || player.level !== 0 || player.fy > 2.6) return false; // в своей комнате (и в подвале) не видят
     if (blind()) return false; // режим практики: родители тебя не видят
     const dx = player.x - this.x, dz = player.z - this.z, d = Math.hypot(dx, dz); this.dist = d;
-    const room = ROOMS[roomAt(player.x, player.z)]; let light = room ? room.light : .65; if (game.flashlight) light = Math.max(light, 1.1);
+    const room = ROOMS[roomAt(player.x, player.z)]; let light = room ? room.light : .65; if (game.night) light *= .65; if (game.flashlight) light = Math.max(light, 1.1);
     const range = 10.5 * DIFF.range * light * (this.sit > .5 ? .75 : 1) * (game.alarm > 0 ? 1.25 : 1) * (this.state === 'chase' ? 1.7 : 1) * (player.crouch ? .82 : 1);
     this.range = range; if (d > range) return false;
     const ang = Math.abs(angDiff(this.yaw + this.headYaw, Math.atan2(dx, dz)));
@@ -2736,6 +2740,7 @@ function sitTick(dt) {
 }
 function syncBook() {
   const on = !game.chore && !game.hidden && ['playing', 'paused', 'adminPause', 'ready'].includes(game.state), read = game.sit && !game.sit.out;
+  if (game.flashlight && (game.book || game.chore)) game.flashlight = false; if (game.night) { flash.intensity = game.flashlight && !game.hidden ? 70 : 0; $('tFlash').classList.toggle('on', game.flashlight); }
   openBook.visible = !!(on && game.book && read); shutBook.visible = !!(on && game.book && !read); tableBook.visible = !game.book; kidLegs.visible = !!(on && read && game.sit.k < .3);
   if (openBook.visible !== syncBook.was) $('prompt').classList.toggle('above', syncBook.was = openBook.visible); // подсказка не закрывает страницу
   if (openBook.visible) openBook.position.y = -.15 + Math.sin(game.t * 1.6) * .002;
@@ -2750,7 +2755,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyE') useIt();
   if (e.code === 'KeyR' && !game.hidden && currentIt && currentIt.alt) currentIt.alt();
   if (e.code === 'KeyC' || e.code === 'ControlLeft') player.crouch = !player.crouch;
-  if (e.code === 'KeyF' && false) { game.flashlight = !game.flashlight; flash.intensity = game.flashlight ? 14 : 0; sNoise({ dur: .03, freq: 3000, gain: .1 }); if (game.flashlight && !game.hints.flash) { game.hints.flash = 1; toast('Осторожно: с фонариком тебя легче заметить!'); } }
+  if (e.code === 'KeyF') toggleFlash();
   if (e.code === 'KeyG') throwBall();
   if (e.code === 'KeyM') { AU.muted = !AU.muted; if (AU.master) AU.master.gain.value = AU.muted ? 0 : .9; if (AU.muted && 'speechSynthesis' in window) speechSynthesis.cancel(); toast(AU.muted ? 'Звук выключен 🔇' : 'Звук включён 🔊'); }
   if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
@@ -2817,11 +2822,13 @@ function watchEnding(id) {
     speak('friends', 'Ура! Бронислав сбежал! Погнали на горку!', 1, 4);
   }
 }
-document.querySelectorAll('#diff button').forEach(b => {
-  if (DIFFS[b.dataset.d] === DIFF) { document.querySelectorAll('#diff button').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
-  b.onclick = () => { document.querySelectorAll('#diff button').forEach(x => x.classList.remove('on')); b.classList.add('on'); DIFF = DIFFS[b.dataset.d]; sessionStorage.setItem('pdr-diff', b.dataset.d); $('diffInfo').textContent = DIFF.info; };
+document.querySelectorAll('#diff [data-d]').forEach(b => {
+  if (DIFFS[b.dataset.d] === DIFF) { document.querySelectorAll('#diff [data-d]').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
+  b.onclick = () => { document.querySelectorAll('#diff [data-d]').forEach(x => x.classList.remove('on')); b.classList.add('on'); DIFF = DIFFS[b.dataset.d]; sessionStorage.setItem('pdr-diff', b.dataset.d); showDiffInfo(); };
 });
-$('diffInfo').textContent = DIFF.info;
+function showDiffInfo() { $('diffInfo').textContent = DIFF.info + (nightOn ? ' 🌙 Ночью темно — возьми фонарик!' : ''); $('nightBtn').classList.toggle('on', nightOn); $('nightBtn').setAttribute('aria-pressed', nightOn); }
+$('nightBtn').onclick = () => { nightOn = !nightOn; sessionStorage.setItem('pdr-night', nightOn ? '1' : ''); setNight(nightOn); showDiffInfo(); };
+showDiffInfo();
 $('playBtn').onclick = startGame;
 function startGame() {
   $('menu').classList.add('hidden');
@@ -2835,6 +2842,7 @@ function beginPlay() {
   game.state = 'playing'; game.t = 0; game.tries = DIFF.tries; game.checkAt = DIFF.every || 0; clock.getDelta(); lockAndPlay(); updateObjectives(); if (cheat('key')) giveAll(); $('adminTag').classList.toggle('hidden', !anyCheat()); syncTouch();
   setTimeout(() => toast(DIFF.practice ? 'Режим практики: родители тебя не видят. Спокойно изучай дом!' : 'Мама закрыла дверь и выключила компьютер. Пора бежать к Макару и Егору!'), 600);
   setTimeout(() => { if (game.book) toast('Ты учишь уроки 📖 Чтобы освободить руки, положи книжку на тумбочку слева', 4.5); }, 4200);
+  if (game.night) setTimeout(() => toast('Наступила ночь 🌙 Фонарик — ' + (isTouch ? 'кнопка 🔦' : 'клавиша F'), 4.5), 15000);
   if (DIFF.checks) setTimeout(() => toast('Подсказка: R у кровати — подложить подушки, будто ты уснул'), 11000);
 }
 
@@ -2880,7 +2888,7 @@ function updateHUD(dt) {
     hudT = .25;
     $('chipCrouch').textContent = game.hidden ? '🙈 Спрятан' : game.sit ? '📖 Сидишь' : player.crouch ? '🧎 Присел' : '🧍 Стоя'; $('chipCrouch').classList.toggle('on', player.crouch || !!game.hidden);
     renderInv(); 
-    const mins = Math.floor(game.t / 6); $('clockHud').textContent = '15:' + String(Math.min(59, mins)).padStart(2, '0');
+    const mins = Math.floor(game.t / 6); $('clockHud').textContent = (game.night ? '22:' : '15:') + String(Math.min(59, mins)).padStart(2, '0');
     if (game.alarm > 0) updateObjectives();
   }
   const danger = Math.max(...parents.map(p => p.state === 'chase' ? 1 : p.susp * .7));
@@ -2991,7 +2999,7 @@ function updateWorld(dt) {
   if (cat.userData.tail) cat.userData.tail.rotation.y = Math.sin(game.t * 1.3) * .35;
   cat.scale.y = 1 + Math.sin(game.t * 2.2) * .02;
   const aq = window.__aq; if (aq) for (const f of aq.userData.fish) { f.ph += dt * f.sp; f.f.position.set(Math.sin(f.ph) * .35, f.y + Math.sin(f.ph * 2.3) * .04, Math.cos(f.ph * .7) * .1); f.f.rotation.y = Math.cos(f.ph) > 0 ? 0 : Math.PI; }
-  const ck = window.__clock; if (ck) { const mins = game.t / 6; ck.userData.m.rotation.z = -(mins / 60) * Math.PI * 2; ck.userData.h.rotation.z = -((15 + mins / 60) / 12) * Math.PI * 2; ck.userData.m.children[0].position.y = .07; ck.userData.h.children[0].position.y = .045; }
+  const ck = window.__clock; if (ck) { const mins = game.t / 6; ck.userData.m.rotation.z = -(mins / 60) * Math.PI * 2; ck.userData.h.rotation.z = -(((game.night ? 22 : 15) + mins / 60) / 12) * Math.PI * 2; ck.userData.m.children[0].position.y = .07; ck.userData.h.children[0].position.y = .045; }
   keys.userData.glint.material.opacity = .4 + Math.sin(game.t * 4) * .4; panelKey.userData.glint.material.opacity = .35 + Math.sin(game.t * 4 + 1) * .35;
   backDoorAng += ((panelState.doorOpen ? 1.5 : 0) - backDoorAng) * Math.min(1, dt * 2.5); backDoor.rotation.y = backDoorAng;
   panelBox.children[1].rotation.y += ((panelState.open ? -1.6 : 0) - panelBox.children[1].rotation.y) * Math.min(1, dt * 6); keys.userData.glint.material.rotation = game.t;
@@ -3112,6 +3120,7 @@ function punishTick(dt) {
 const CH_PRAISE = { mom: ['Вот, уже блестит!', 'Три лучше!', 'Не отвлекайся, посуды ещё много!'], dad: ['Вон там ещё сугроб!', 'Давай-давай, веселее!', 'Молодец, копай дальше!'] };
 const chMat = (c, r = .7) => std(c, r);
 function startChore(p) {
+  setNight(false); // наказание — уже утром
   const pr = ensurePunishProps(), wash = p.kind === 'mom', C = game.chore = { kind: p.kind, p, wash, n: 0, total: wash ? 6 : 8, t: 0, end: 0, parts: [], sndT: 0, root: new THREE.Group() };
   for (const q of parents) { Object.assign(q, { state: 'task', anim: 'idle', sit: 0, sitTarget: 0, seat: null, curSpeed: 0, headTarget: 0, headYaw: 0, susp: 0, canSee: false, activity: q === p ? 'следит, как ты работаешь' : 'отдыхает' }); }
   game.alarm = 0; game.sit = null; game.book = false; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0; player.level = 0; player.fy = player.vy = player.vx = player.vz = 0; player.crouch = false; TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
@@ -3290,6 +3299,30 @@ const snowFall = (() => {
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; scene.add(pts); return mat;
 })();
 
+/* ============================ НОЧНОЙ РЕЖИМ ============================ */
+const nightSky = (() => {
+  const [c, g] = cnv(2048, 1024), gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#050a20'); gr.addColorStop(.7, '#12204a'); gr.addColorStop(1, '#2a3d70'); g.fillStyle = gr; g.fillRect(0, 0, 2048, 1024);
+  for (let i = 0; i < 900; i++) { const y = Math.pow(Math.random(), .8) * 490, q = Math.random(); g.fillStyle = `rgba(${q < .2 ? '255,236,200' : '225,235,255'},${rand(.35, 1)})`; g.beginPath(); g.arc(rand(0, 2048), y, q > .96 ? 2.1 : rand(.5, 1.2), 0, 7); g.fill(); }
+  const mx = 590, my = 372, gl = g.createRadialGradient(mx, my, 20, mx, my, 150); gl.addColorStop(0, 'rgba(220,230,255,.5)'); gl.addColorStop(1, 'rgba(220,230,255,0)'); g.fillStyle = gl; g.fillRect(mx - 150, my - 150, 300, 300);
+  g.fillStyle = '#fbf6e0'; g.beginPath(); g.ellipse(mx, my, 24, 19, 0, 0, 7); g.fill(); g.fillStyle = 'rgba(180,175,160,.45)'; for (const [x, y, q] of [[-8, -5, 5], [7, 3, 6], [-5, 9, 3], [11, -8, 3]]) { g.beginPath(); g.ellipse(mx + x, my + y, q * 1.2, q, 0, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})(), daySky = sky.material.map;
+const nightLamps = [[1.4, .85, .5, 0xffc070, 1.5, 6], [10.35, 2.0, 13.7, 0xffc880, 5, 10]].map(([x, y, z, c, i, d]) => { const l = new THREE.PointLight(c, i, d, 2); l.position.set(x, y, z); l.visible = false; scene.add(l); return l; }); // ночник и фонарь на крыльце
+function setNight(on) {
+  if (game.night === on) return; game.night = on; game.flashlight = false; flash.visible = on; flash.intensity = 0; nightLamps.forEach(l => l.visible = on);
+  hemi.color.set(on ? 0x8fa8e8 : 0xe2ecff); hemi.groundColor.set(on ? 0x3a3a55 : 0x9a9088); hemi.intensity = on ? .8 : 1.25;
+  moon.color.set(on ? 0xa8c0ff : 0xfff0da); moon.intensity = on ? .5 : 2.3;
+  sky.material.map = on ? nightSky : daySky; scene.background.set(on ? 0x16244c : 0xc4d6e6); scene.fog.color.set(on ? 0x1c2b55 : 0xd6e2ec);
+  M.emissiveWarm.emissiveIntensity = on ? 2.2 : .5; glowStarMat.color.set(on ? 0xc8ff9a : 0xf4f8e0); glowStarMat.opacity = on ? .9 : .35;
+  $('tFlash').classList.toggle('hidden', !on); renderer.shadowMap.needsUpdate = true;
+}
+function toggleFlash() {
+  if (!game.night || game.state !== 'playing' || game.chore || game.hidden) return;
+  if (game.book) { toast('Руки заняты! Положи книжку на тумбочку 📖'); return; }
+  game.flashlight = !game.flashlight; sNoise({ dur: .03, freq: 3000, gain: .1 }); if (game.flashlight && !game.hints.flash) { game.hints.flash = 1; toast('Осторожно: с фонариком тебя легче заметить! 🔦'); }
+}
+const hhmm = () => game.night ? '22:07' : '16:07';
+
 /* ============================ ДВЕРЬ ДЕТСКОЙ ============================ */
 const kidDoor = new THREE.Group(); let kidDoorAng = 0, kidDoorTarget = 0;
 {
@@ -3395,11 +3428,11 @@ function drawOS(mode) {
   gr.addColorStop(0, w[0]); gr.addColorStop(.6, w[1]); gr.addColorStop(1, w[2]); g.fillStyle = gr; g.fillRect(0, 0, 512, 300);
   g.textAlign = 'center';
   if (mode === 'login') {
-    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = '300 46px -apple-system, Helvetica, Arial'; g.fillText('16:07', 256, 70); g.font = '15px -apple-system, Helvetica, Arial'; g.fillText('понедельник, 2 декабря', 256, 94);
+    g.fillStyle = 'rgba(255,255,255,.9)'; g.font = '300 46px -apple-system, Helvetica, Arial'; g.fillText(hhmm(), 256, 70); g.font = '15px -apple-system, Helvetica, Arial'; g.fillText('понедельник, 2 декабря', 256, 94);
     g.fillStyle = '#f08a2a'; g.beginPath(); g.arc(256, 180, 26, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 26px Arial'; g.fillText('Б', 256, 190);
     g.font = '15px -apple-system, Helvetica, Arial'; g.fillText('Бронислав', 256, 228); g.fillStyle = 'rgba(255,255,255,.3)'; g.fillRect(196, 240, 120, 22); g.fillStyle = 'rgba(255,255,255,.8)'; g.font = '12px Arial'; g.fillText('Введите пароль', 256, 255);
   } else {
-    g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(0, 0, 512, 16); g.fillStyle = '#111'; g.font = 'bold 11px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText('⌘  Finder   Файл   Правка   Вид', 8, 12); g.textAlign = 'right'; g.fillText('пн 16:07', 504, 12);
+    g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(0, 0, 512, 16); g.fillStyle = '#111'; g.font = 'bold 11px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText('⌘  Finder   Файл   Правка   Вид', 8, 12); g.textAlign = 'right'; g.fillText('пн ' + hhmm(), 504, 12);
     g.fillStyle = 'rgba(255,255,255,.35)'; g.beginPath(); g.roundRect ? g.roundRect(126, 262, 260, 32, 10) : g.rect(126, 262, 260, 32); g.fill();
     ['#ff6b35', '#8e8e93', '#ff2d55', '#1c1c1e', '#ff3b30'].forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.roundRect ? g.roundRect(140 + i * 48, 266, 26, 24, 6) : g.rect(140 + i * 48, 266, 26, 24); g.fill(); });
     if (PCS.music) { g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(300, 30, 190, 60); g.fillStyle = '#ff2d55'; g.textAlign = 'left'; g.font = 'bold 13px Arial'; g.fillText('♪ Зимний бит — играет', 312, 64); }
@@ -3448,14 +3481,14 @@ function closePC() {
   game.state = 'playing'; clock.getDelta(); lockAndPlay();
 }
 function macLogin() {
-  $('macView').innerHTML = `<div class="login"><div class="clock">16:07</div><div>понедельник, 2 декабря</div><div class="ava">Б</div><div style="margin-top:10px;font-size:18px">Бронислав</div>
+  $('macView').innerHTML = `<div class="login"><div class="clock">${hhmm()}</div><div>понедельник, 2 декабря</div><div class="ava">Б</div><div style="margin-top:10px;font-size:18px">Бронислав</div>
     <input id="macPass" type="password" placeholder="Введите пароль" autocomplete="off"><div id="macHint" style="margin-top:10px;font-size:13px;opacity:.85">${PCS.note ? 'Пароль на записке: BRONISLAV2018' : 'Подсказка: пароль спрятан в шкафчике наверху 🗄️'}</div><button class="btn2 g" id="macOff" style="margin-top:18px">⏻ Выключить</button></div>`;
   $('macOff').onclick = () => macApp('off');
   const inp = $('macPass'); setTimeout(() => inp.focus(), 50);
   inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { if (inp.value.trim().toUpperCase() === 'BRONISLAV2018') { PCS.unlocked = true; sTone({ f: 880, dur: .12, gain: .08 }); pcScreen('desktop'); macDesktop(); } else { inp.value = ''; inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); $('macHint').textContent = 'Неверный пароль'; sTone({ f: 200, dur: .2, type: 'square', gain: .06, lp: 1200 }); } } if (e.key === 'Escape') closePC(); };
 }
 function macDesktop() {
-  $('macView').innerHTML = `<div class="bar"><b>⌘</b><span><b>Finder</b></span><span>Файл</span><span>Правка</span><span>Вид</span><span class="r">${PCS.music ? '♪ ' : ''}пн 16:07</span></div><div id="macWin"></div>
+  $('macView').innerHTML = `<div class="bar"><b>⌘</b><span><b>Finder</b></span><span>Файл</span><span>Правка</span><span>Вид</span><span class="r">${PCS.music ? '♪ ' : ''}пн ${hhmm()}</span></div><div id="macWin"></div>
     <div class="dock">
       <div class="app" data-a="game" style="background:linear-gradient(#ff9a3c,#e8551a)">🏃<span>Побег от Бронислава</span></div>
       <div class="app" data-a="settings" style="background:linear-gradient(#c7c7cc,#8e8e93)">⚙️<span>Настройки</span></div>
@@ -3496,7 +3529,7 @@ function macApp(a) {
     pcOff(); closePC(); toast('Компьютер выключен');
   }
 }
-function macTopBar() { const r = $('macView').querySelector('.bar .r'); if (r) r.textContent = (PCS.music ? '♪ ' : '') + 'пн 16:07'; }
+function macTopBar() { const r = $('macView').querySelector('.bar .r'); if (r) r.textContent = (PCS.music ? '♪ ' : '') + 'пн ' + hhmm(); }
 // команды терминала: управляют настоящей игрой
 let VOICE_MODE = 'normal';
 function termPrint(t, col) { const o = $('tOut'); const d = document.createElement('div'); d.textContent = t; if (col) d.style.color = col; o.appendChild(d); o.parentElement.scrollTop = 1e9; }
@@ -4077,7 +4110,7 @@ function buildScript() {
 }
 const CUT = { steps: [], i: 0, cam: null };
 function startCutscene() {
-  game.state = 'cutscene'; CUT.steps = buildScript(); CUT.i = 0; CUT.cam = null;
+  setNight(false); game.state = 'cutscene'; CUT.steps = buildScript(); CUT.i = 0; CUT.cam = null;
   $('cine').classList.remove('hidden'); $('skipBtn').classList.remove('hidden'); (window.__friends || []).forEach(f => f.g.visible = false);
   camera.fov = 60; camera.updateProjectionMatrix();
 }
@@ -4096,7 +4129,7 @@ function cutStep(dt) {
 function endCutscene() {
   if ('speechSynthesis' in window) speechSynthesis.cancel(); speechDone = true;
   $('cine').classList.add('hidden'); $('skipBtn').classList.add('hidden'); card(''); hidePaper(); pcScreen('off'); phoneToHand(); momPhone.visible = false; $('subtitle').style.opacity = 0;
-  SETS.visible = false; for (const k in A) A[k].hide(); (window.__friends || []).forEach(f => f.g.visible = true);
+  setNight(nightOn); SETS.visible = false; for (const k in A) A[k].hide(); (window.__friends || []).forEach(f => f.g.visible = true);
   camera.fov = 72; camera.updateProjectionMatrix();
   frontDoor.rotation.y = 0; kidDoorTarget = 0; kidDoorAng = 0; kidDoor.rotation.y = 0; kidDoorCol.active = true; if (PCS.plugged) unplugPC();
   momPhone.visible = false; mom.anim = 'idle'; mom.x = 7.6; mom.z = 5.6; mom.yaw = Math.PI; mom.cycle = 0; mom.task = null; mom.nextTask();
@@ -4298,7 +4331,7 @@ if (isTouch) {
   const end = e => { if (e.pointerId === jid) { jid = null; TC.x = TC.y = 0; knob.style.transform = ''; } if (e.pointerId === lid) lid = null; };
   addEventListener('pointerup', end); addEventListener('pointercancel', end);
   const tap = (id, f) => $(id).addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); if (game.state === 'playing') f(e); });
-  tap('tAct', useIt); tap('prompt', useIt); tap('tAlt', () => { if (!game.hidden && currentIt && currentIt.alt) currentIt.alt(); }); tap('tBall', throwBall); tap('tSpawn', openSpawn);
+  tap('tAct', useIt); tap('prompt', useIt); tap('tAlt', () => { if (!game.hidden && currentIt && currentIt.alt) currentIt.alt(); }); tap('tBall', throwBall); tap('tFlash', toggleFlash); tap('tSpawn', openSpawn);
   tap('tRun', () => { TC.run = !TC.run; $('tRun').classList.toggle('on', TC.run); if (TC.run) player.crouch = false; });
   tap('tCrouch', () => { player.crouch = !player.crouch; if (player.crouch) { TC.run = false; $('tRun').classList.remove('on'); } });
   tap('tLand', () => { player.landing = true; }); tap('tPause', pauseGame); tap('objectives', () => $('objectives').classList.toggle('mini'));
@@ -4362,7 +4395,7 @@ function bakeStatic(root, dyn) {
   bakeStatic(scene, dyn); bakeStatic(SETS, new Set([toiletSash, bronPaper, ...Object.values(A).map(a => a.md.g)]));
   const bb = new THREE.Box3(); // подвал рисуем, только когда ты в подвале
   for (const o of scene.children) if ((o.isMesh || o.isGroup) && o !== SETS && o.visible) { bb.setFromObject(o); if (bb.max.y < -.15 && roomAt((bb.min.x + bb.max.x) / 2, (bb.min.z + bb.max.z) / 2) !== 'outside') { cellarThings.push(o); o.visible = false; } }
-  flash.visible = false; refreshAdmin();
+  setNight(nightOn); refreshAdmin();
 }
 renderer.shadowMap.needsUpdate = true;
 drawTV(0);
@@ -4371,7 +4404,7 @@ game.state = 'menu';
 if (sessionStorage.getItem('pdr-auto')) { sessionStorage.removeItem('pdr-auto'); $('menu').classList.remove('hidden'); $('playBtn').textContent = 'ИГРАТЬ СНОВА'; }
 else $('menu').classList.remove('hidden');
 loop();
-window.__game = { makeNoise, plugPC, setDiff: k => { DIFF = DIFFS[k]; }, hideIn, unhide, bookIt, bookSpot, useIt, sitDown, mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
+window.__game = { setNight, toggleFlash, hemi, moon, flash, nightLamps, makeNoise, plugPC, setDiff: k => { DIFF = DIFFS[k]; }, hideIn, unhide, bookIt, bookSpot, useIt, sitDown, mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
 </script>
 </body>
 </html>
