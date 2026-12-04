@@ -194,6 +194,7 @@ html{overscroll-behavior:none}canvas{touch-action:none}
 .washing #cross,.washing #bottom,.washing #joy,.washing #touchUI button:not(#tPause){display:none!important}
 .touch .ind{top:-110px;transform-origin:14px 110px}
 @media (orientation:portrait){.touch{--up:64px}#tUp{right:calc(var(--sr) + 20px);bottom:calc(var(--up) + 182px)}#tDown{right:calc(var(--sr) + 78px);bottom:calc(var(--up) + 162px)}#tLand{right:calc(var(--sr) + 134px);bottom:calc(var(--up) + 140px)}.touch #toast{top:32%}.touch #bottom{bottom:22px}.touch #objectives{max-width:150px}.touch #status{right:calc(var(--sr) + 48px)}.touch .pstat{width:128px}.touch #subtitle{bottom:318px;max-width:86vw}.touch #adminTag{left:var(--sl);top:auto;bottom:236px}.touch #macView{zoom:.5}}
+#prompt.above { top: 44% !important; bottom: auto !important; }
 </style>
 </head>
 <body>
@@ -1312,12 +1313,12 @@ const HIDES = {};
   kidBed = bed; place(bed, .72, 1.12, 0);
   // тумбочка + ночник-луна
   const ns = makeNightstand(.45, .5, .4, M.woodLight); place(ns, 1.52, .36, 0);
-  const moonLamp = Sph(scene, .085, new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd27a, emissiveIntensity: 1.6 }), 1.45, .62, .36, 1, 1, 1, { cast: false });
-  Cyl(scene, .05, .06, .035, M.woodLight, 1.45, .5, .36, 12);
+  const moonLamp = Sph(scene, .085, new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffd27a, emissiveIntensity: 1.6 }), 1.4, .62, .25, 1, 1, 1, { cast: false });
+  Cyl(scene, .05, .06, .035, M.woodLight, 1.4, .5, .25, 12);
   pointLight(1.45, .85, .55, 0xffc070, 1.4, 7, true);
   // будильник
   const ck = new THREE.Group(); Cyl(ck, .05, .05, .04, M.red, 0, 0, 0, 16, { rx: Math.PI / 2 }).position.set(0, .05, 0); Sph(ck, .016, M.metal, -.03, .1, 0); Sph(ck, .016, M.metal, .03, .1, 0);
-  const cf = new THREE.Mesh(new THREE.CircleGeometry(.04, 16), std('#fffef0', .4)); cf.position.set(0, .05, .021); ck.add(cf); ck.position.set(1.64, .5, .4); ck.rotation.y = -.3; scene.add(ck);
+  const cf = new THREE.Mesh(new THREE.CircleGeometry(.04, 16), std('#fffef0', .4)); cf.position.set(0, .05, .021); ck.add(cf); ck.position.set(1.66, .5, .24); ck.rotation.y = -.3; scene.add(ck);
   // тапочки
   for (const s of [-1, 1]) B(scene, .1, .05, .24, std('#5bb0ff', .9), 1.38 + s * .07, 0, 1.95, { ry: .2 });
   // стол
@@ -2001,8 +2002,8 @@ addInteract(window.__toybox, { label: () => game.toyBoxTaken ? 'Ящик с иг
 
 // кровать: лечь / подушки
 addInteract(kidBed, {
-  label: () => '<b>E</b> — лечь в кровать' + (game.decoy ? '' : ' &nbsp; <b>R</b> — подложить подушки под одеяло'),
-  act: () => hideIn(HIDES.bed),
+  label: () => game.book ? '<b>E</b> — сесть на кровать и учить уроки' : '<b>E</b> — лечь в кровать' + (game.decoy ? '' : ' &nbsp; <b>R</b> — подложить подушки под одеяло'),
+  act: () => game.book ? sitDown() : hideIn(HIDES.bed),
   alt: () => { if (game.decoy) return; game.decoy = true; decoyLump.visible = true; sfx.rustle(); toast('Подушки под одеялом — как будто ты спишь 😴'); },
 });
 HIDES.bed = { name: 'кровать', stand: { x: 1.55, z: 1.6 }, cam: { x: .72, y: .8, z: .5 }, yaw: Math.atan2(-(6.5 - .72), -(4.5 - .5)), overlay: 'bed', meshes: [], obj: kidBed };
@@ -2234,7 +2235,7 @@ function triggerAlarm(by) {
 }
 function caught(p, line) {
   if (game.state !== 'playing' || cheat('god') || player.fy > 1.6) return;
-  game.state = 'caught'; game.caughtBy = p; game.endT = 0;
+  game.state = 'caught'; game.caughtBy = p; game.endT = 0; game.sit = null;
   if (game.hidden) { const s = game.hidden; game.hidden = null; s.meshes.forEach(m => m && (m.visible = true)); if (s.doors) s.doors.forEach(d => { d.pv.visible = true; d.pv.rotation.y = d.s * 1.6; }); $('hideOverlay').className = ''; camera.position.set(s.cam.x, s.cam.y, s.cam.z); }
   p.say(line || pick(LINES[p.kind].caught), 1); sfx.caught(); p.state = 'caughtPose';
 }
@@ -2403,6 +2404,7 @@ class Parent {
     if (spot === HIDES.bed) {
       if (!game.hidden && roomAt(player.x, player.z) === 'kid') {
         if (game.alarm > 0) { game.alarm = 0; this.say('Вот ты где! Сиди и учи уроки!', 1); toast('Фух... Мама решила, что ты просто был в туалете'); }
+        else if (game.book && game.sit) this.say(pick(['Молодец, учишь уроки!', 'Вот умница! Читай дальше.', 'Учишь? Правильно!']), .7);
         else this.sayL('ok', .7);
       } else if (game.hidden === HIDES.bed) {
         if (game.alarm > 0) { game.alarm = 0; this.say('Вот ты где! А ну спи давай!', 1); toast('Фух... Мама решила, что ты просто был в туалете'); }
@@ -2584,6 +2586,7 @@ dad.seat = { sx: 15.8, sz: 6.85, x: 15.8, z: 5.95 }; dad.sit = 1; dad.sitTarget 
 const balls = [], ballGeo = new THREE.SphereGeometry(.06, 16, 12);
 function throwBall() {
   if (game.chore) return useIt();
+  if (game.book) { toast('Руки заняты! Положи книжку на тумбочку 📖'); return; }
   if (player.level !== 0) { toast('В подвале тесно — мячик не бросишь'); return; }
   if (game.balls <= 0 || game.hidden) { if (game.balls <= 0 && !game.hints.noballs) { game.hints.noballs = 1; toast('Нет мячиков. В детской есть ящик с игрушками!'); } return; }
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
@@ -2615,9 +2618,91 @@ function updateBalls(dt) {
   }
 }
 
+/* ============================ УЧЕБНИК: СИДИШЬ НА КРОВАТИ И УЧИШЬ УРОКИ ============================ */
+const SEAT = { x: 1.1, y: 1.12, z: 1.45 }, SEAT_OUT = { x: 1.55, z: 1.6 };
+const KID_DIGITS = { // почерк Бронислава: кривые цифры ручкой, s — плавная линия
+  2: [['s', .1, .25, .3, .02, .75, .05, .8, .35, .4, .7, .05, .98], ['l', .05, .97, .9, .92]], 3: [['s', .12, .12, .5, -.04, .85, .2, .62, .42, .3, .47], ['s', .3, .47, .8, .5, .9, .8, .5, 1.04, .05, .86]],
+  4: [['l', .4, 0, .06, .58, .9, .52], ['l', .72, .2, .64, 1.02]], 6: [['s', .78, .02, .35, .18, .08, .6, .2, .98, .62, 1.02, .84, .72, .55, .5, .16, .68]],
+  7: [['l', .06, .08, .88, .02, .36, 1.02], ['l', .26, .52, .78, .46]], 8: [['s', .75, .16, .42, -.06, .14, .2, .45, .46, .86, .74, .5, 1.05, .1, .8, .4, .48, .78, .22, .7, .1]], 9: [['s', .82, .3, .45, -.04, .1, .25, .35, .54, .8, .32, .84, .2, .74, .66, .4, 1.02]],
+};
+function kidWrite(g, str, x, y, h) {
+  g.strokeStyle = '#2b3fd0'; g.lineWidth = 6.5; g.lineCap = g.lineJoin = 'round';
+  [...str].forEach((ch, n) => {
+    g.save(); g.translate(x + n * h * .74, y + (n % 2 ? 5 : -4)); g.rotate(n % 2 ? .09 : -.07); const k = h * (n % 2 ? 1.08 : .96);
+    for (const [kind, ...p] of KID_DIGITS[ch]) {
+      const X = i => p[i * 2] * k * .62, Y = i => p[i * 2 + 1] * k, N = p.length / 2; g.beginPath(); g.moveTo(X(0), Y(0));
+      for (let i = 1; i < N; i++) if (kind === 'l' || i === N - 1) g.lineTo(X(i), Y(i)); else g.quadraticCurveTo(X(i), Y(i), (X(i) + X(i + 1)) / 2, (Y(i) + Y(i + 1)) / 2);
+      g.stroke();
+    }
+    g.restore();
+  });
+}
+function bookPage(side) {
+  const [c, g] = cnv(512, 720); g.fillStyle = '#fffdf3'; g.fillRect(0, 0, 512, 720); g.fillStyle = '#20314f'; g.textAlign = 'left';
+  const t = (s, x, y, f = '30px Georgia', col = '#20314f') => { g.font = f; g.fillStyle = col; g.fillText(s, x, y); };
+  if (side) {
+    t('§ 12. Умножение', 44, 74, 'bold 40px Georgia', '#c23a2e');
+    [['6 + 7 =', '67'], ['6 + 9 =', '69'], ['2 × 2 =', '22'], ['3 × 4 =', '34'], ['7 × 8 =', '78']].forEach(([q, a], i) => { const y = 160 + i * 84; t(q, 66, y, 'bold 56px Georgia'); g.fillStyle = '#b9c6dc'; g.fillRect(294, y + 12, 150, 3); kidWrite(g, a, 306, y - 52, 60); });
+    t('24', 44, 690, '24px Georgia', '#888');
+  } else {
+    t('Задача', 44, 74, 'bold 40px Georgia', '#c23a2e'); ['У Бронислава было', '12 конфет. Мама', 'забрала половину.', 'Сколько конфет', 'осталось?'].forEach((s, i) => t(s, 44, 136 + i * 46, '36px Georgia'));
+    for (let i = 0; i < 12; i++) { const x = 84 + (i % 6) * 68, y = 420 + (i > 5) * 70; g.fillStyle = ['#e2504a', '#2fa84a', '#2f6fd2', '#f2a63a'][i % 4]; g.beginPath(); g.arc(x, y, 18, 0, 7); g.fill(); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(x + s * 14, y); g.lineTo(x + s * 32, y - 12); g.lineTo(x + s * 32, y + 12); g.fill(); } }
+    t('Ответ: ____________', 44, 594, '34px Georgia'); t('25', 440, 690, '24px Georgia', '#888');
+  }
+  return new THREE.MeshStandardMaterial({ map: TX(c), roughness: .9 });
+}
+const bookCover = std('#2f6fd2', .5), bookFront = (() => { const [c, g] = cnv(360, 500); g.fillStyle = '#2f6fd2'; g.fillRect(0, 0, 360, 500); g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = 'bold 42px Trebuchet MS'; g.fillText('МАТЕМАТИКА', 180, 90); g.font = 'bold 120px Trebuchet MS'; g.fillStyle = '#ffd23a'; g.fillText('2×2', 180, 290); g.fillStyle = '#fff'; g.font = '34px Trebuchet MS'; g.fillText('3 класс', 180, 440); return new THREE.MeshStandardMaterial({ map: TX(c), roughness: .5 }); })();
+function closedBook() { // лежит обложкой вверх (+Y)
+  const g = new THREE.Group(); B(g, .15, .022, .2, std('#f6f1e0', .9), .003, .003, 0, { cast: false }); B(g, .156, .003, .21, bookCover, 0, 0, 0, { cast: false }); B(g, .156, .003, .21, bookCover, 0, .025, 0, { cast: false }); B(g, .004, .028, .21, bookCover, -.078, 0, 0, { cast: false });
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(.15, .205), bookFront); f.rotation.x = -Math.PI / 2; f.position.y = .0285; g.add(f); return g;
+}
+const openBook = new THREE.Group(), shutBook = new THREE.Group(); {
+  const skin = std('#f3cfac', .7), sleeve = std('#f08a2a', .85);
+  for (const s of [-1, 1]) {
+    const h = new THREE.Group(); h.rotation.y = -s * .24; openBook.add(h); B(h, .156, .22, .003, bookCover, s * .078, -.11, -.012, { cast: false }); B(h, .148, .21, .01, std('#f6f1e0', .9), s * .075, -.105, -.005, { cast: false });
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(.148, .208), bookPage(s === -1)); p.position.set(s * .075, 0, .0008); h.add(p);
+    Sph(openBook, .026, skin, s * .155, -.065, .028, .75, 1.25, .8, { cast: false }); Sph(openBook, .011, skin, s * .133, -.05, .05, 1.9, .8, .8, { cast: false }); rod(openBook, s * .162, -.085, .03, s * .24, -.32, .16, .033, sleeve, 12).castShadow = false;
+  }
+  openBook.position.set(0, -.15, -.4); openBook.rotation.x = -.28;
+  const b = closedBook(); b.rotation.set(1.25, .25, 0); shutBook.add(b); Sph(shutBook, .028, skin, .07, -.07, .02, .8, 1.2, .9, { cast: false }); rod(shutBook, .075, -.09, .02, .16, -.32, .16, .034, sleeve, 12).castShadow = false; shutBook.position.set(.2, -.17, -.42);
+  openBook.visible = shutBook.visible = false; camera.add(openBook, shutBook);
+}
+const kidLegs = new THREE.Group(); {
+  const j = std('#2a4a7a', .85), so = std('#f4f4f0', .9); for (const z of [1.35, 1.55]) { rod(kidLegs, 1.0, .61, z, 1.36, .6, z, .062, j, 14); Sph(kidLegs, .063, j, 1.36, .6, z); rod(kidLegs, 1.36, .6, z, 1.39, .1, z, .05, j, 14); Sph(kidLegs, .05, so, 1.43, .045, z, 1.7, .9, 1); }
+  kidLegs.traverse(m => { m.castShadow = false; }); kidLegs.visible = false; scene.add(kidLegs);
+}
+const bookSpot = new THREE.Group(), tableBook = closedBook(); { // место на тумбочке
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(.5, .78, .46), new THREE.MeshBasicMaterial({ visible: false })); hit.position.set(1.52, .39, .37); tableBook.position.set(1.55, .502, .45); tableBook.rotation.y = -Math.PI / 2 + .12; tableBook.visible = false; bookSpot.add(hit, tableBook); scene.add(bookSpot);
+}
+addInteract(bookSpot, {
+  label: () => game.book ? '<b>E</b> — положить книжку на тумбочку' : '<b>E</b> — взять книжку',
+  act: () => { game.book = !game.book; sfx.rustle(); if (game.book) sNoise({ dur: .06, freq: 1400, gain: .08 }); else sNoise({ dur: .09, freq: 260, gain: .3 }); toast(game.book ? 'Ты взял учебник 📖' : 'Книжка на тумбочке. Руки свободны!', 2.2); updateObjectives(); },
+});
+const bookIt = bookSpot.userData.it, _bookRay = new THREE.Raycaster();
+function sitDown(now) { game.sit = { k: now ? 0 : 1, out: false }; player.x = SEAT_OUT.x; player.z = SEAT_OUT.z; player.vx = player.vz = 0; player.fy = 0; player.crouch = false; if (now) { player.yaw = -Math.PI / 2; player.pitch = -.22; camera.position.set(SEAT.x, SEAT.y, SEAT.z); camera.rotation.set(player.pitch, player.yaw, 0); } else sfx.rustle(); }
+function standUp() { if (game.sit && !game.sit.out) { game.sit.out = true; sfx.rustle(); } }
+function handsBusy() { // с книжкой в руках можно только прятаться и класть её на тумбочку
+  if (!game.book || !currentIt || currentIt === bookIt || Object.values(HIDES).some(h => h.obj === currentIt.obj || h.meshes.includes(currentIt.obj))) return false;
+  toast('Руки заняты! Положи книжку на тумбочку 📖'); sNoise({ dur: .08, freq: 500, gain: .1 }); return true;
+}
+function sitTick(dt) {
+  const S = game.sit; if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].some(k => keysDown[k]) || TC.x || TC.y || TC.up) standUp();
+  S.k = clamp(S.k + (S.out ? dt : -dt) * 2.8, 0, 1); const e = S.k * S.k * (3 - 2 * S.k), st = 1.25 * Math.min(TUNE.body, 1.5);
+  player.h = st; player.speed = 0; game.noise *= Math.pow(.2, dt); camera.position.set(lerp(SEAT.x, SEAT_OUT.x, e), lerp(SEAT.y, st, e) + Math.sin(game.t * 1.6) * .004, lerp(SEAT.z, SEAT_OUT.z, e)); camera.rotation.set(player.pitch, player.yaw, 0);
+  _bookRay.setFromCamera({ x: 0, y: 0 }, camera); _bookRay.far = 2.3; currentIt = !S.out && _bookRay.intersectObject(bookSpot, true).length ? bookIt : null;
+  let l = currentIt ? currentIt.label() : '<b>E</b> — встать с кровати'; if (isTouch) l = l.replace('<b>E</b> — ', '✋ '); if (l !== promptWas) $('prompt').innerHTML = promptWas = l;
+  if (S.out && S.k >= 1) game.sit = null;
+}
+function syncBook() {
+  const on = !game.chore && !game.hidden && ['playing', 'paused', 'adminPause', 'ready'].includes(game.state), read = game.sit && !game.sit.out;
+  openBook.visible = !!(on && game.book && read); shutBook.visible = !!(on && game.book && !read); tableBook.visible = !game.book; kidLegs.visible = !!(on && read && game.sit.k < .3);
+  if (openBook.visible !== syncBook.was) $('prompt').classList.toggle('above', syncBook.was = openBook.visible); // подсказка не закрывает страницу
+  if (openBook.visible) openBook.position.y = -.15 + Math.sin(game.t * 1.6) * .002;
+}
+
 /* ============================ ВВОД ============================ */
 const canvas = renderer.domElement;
-function useIt() { if (game.hidden) unhide(); else if (currentIt) currentIt.act(); }
+function useIt() { if (game.hidden) unhide(); else if (currentIt) { if (!handsBusy()) currentIt.act(); } else if (game.sit) standUp(); }
 addEventListener('keydown', e => {
   keysDown[e.code] = true;
   if (game.state !== 'playing') return;
@@ -2651,13 +2736,13 @@ $('restartBtn2').onclick = () => { sessionStorage.setItem('pdr-auto', '1'); loca
 $('againBtn').onclick = () => { if (game.watch) { location.reload(); return; } sessionStorage.setItem('pdr-auto', '1'); location.reload(); };
 const ENDINGS = [
   { id: 'gate', icon: '🛷', name: 'К друзьям на горку', desc: 'Бронислав выходит через входную дверь в прихожей и бежит к Макару и Егору у калитки.',
-    steps: ['Встань от компьютера и открой дверь детской (E).', 'Возьми рюкзак у стола в детской.', 'Найди ключи — они каждый раз в новом месте: на тумбочке в спальне родителей, на кухонном столе или в вазочке в прихожей.', 'Возьми зимние ботинки на полке в прихожей у входной двери.', 'Открой входную дверь (E) и беги по дорожке в калитку.'] },
+    steps: ['Положи книжку на тумбочку у кровати (E) и открой дверь детской.', 'Возьми рюкзак у стола в детской.', 'Найди ключи — они каждый раз в новом месте: на тумбочке в спальне родителей, на кухонном столе или в вазочке в прихожей.', 'Возьми зимние ботинки на полке в прихожей у входной двери.', 'Открой входную дверь (E) и беги по дорожке в калитку.'] },
   { id: 'mom', icon: '👩', name: 'Мама тебя поймала', desc: 'Мама ловит Бронислава. Наказание: перемыть целую гору посуды и неделю без компьютера.',
     steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Выйди из детской и попадись маме на глаза: например, зайди на кухню, пока она моет посуду.', 'Не прячься и не убегай — пусть мама тебя догонит.'] },
   { id: 'dad', icon: '👨', name: 'Папа тебя поймал', desc: 'Папа ловит Бронислава. Наказание: чистить снег во всём дворе до самой калитки.',
     steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Зайди в гостиную и пройди перед папой, пока он смотрит футбол на диване.', 'Не убегай — пусть папа тебя догонит.'] },
   { id: 'house', icon: '🏠', name: 'Сбежал из дома', desc: 'Бронислав открывает заднюю дверь на кухне через панель управления в подвале и убегает по сугробам.',
-    steps: ['Возьми рюкзак у стола в детской.', 'Найди ключ от панели управления (синяя бирка «ПУ»): на второй тумбочке в спальне родителей, на полочке над унитазом в ванной или на кухне у разделочной доски.', 'Возьми зимние ботинки на полке в прихожей.', 'В ванной в полу есть маленький люк — нажми E и спустись в подвал.', 'Подойди к панели управления на стене подвала, открой её ключом и нажми «Открыть» у задней двери.', 'Поднимись в ванную и выйди через заднюю дверь на кухне (в северной стене). Мама может мыть там посуду — осторожно!'] },
+    steps: ['Положи книжку на тумбочку у кровати (E) и возьми рюкзак у стола в детской.', 'Найди ключ от панели управления (синяя бирка «ПУ»): на второй тумбочке в спальне родителей, на полочке над унитазом в ванной или на кухне у разделочной доски.', 'Возьми зимние ботинки на полке в прихожей.', 'В ванной в полу есть маленький люк — нажми E и спустись в подвал.', 'Подойди к панели управления на стене подвала, открой её ключом и нажми «Открыть» у задней двери.', 'Поднимись в ванную и выйди через заднюю дверь на кухне (в северной стене). Мама может мыть там посуду — осторожно!'] },
 ];
 function gotEndings() { try { return JSON.parse(localStorage.getItem('pdr-endings') || '[]'); } catch (e) { return []; } }
 function refreshAdmin() { // true — панель открылась прямо сейчас
@@ -2707,7 +2792,8 @@ function beginPlay() {
   $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
   game.state = 'playing'; game.t = 0; clock.getDelta(); lockAndPlay(); updateObjectives(); if (cheat('key')) giveAll(); $('adminTag').classList.toggle('hidden', !anyCheat()); syncTouch();
   setTimeout(() => toast(DIFF.practice ? 'Режим практики: родители тебя не видят. Спокойно изучай дом!' : 'Мама закрыла дверь и выключила компьютер. Пора бежать к Макару и Егору!'), 600);
-  setTimeout(() => toast('Подсказка: R у кровати — подложить подушки, будто ты уснул'), 5500);
+  setTimeout(() => { if (game.book) toast('Ты учишь уроки 📖 Чтобы освободить руки, положи книжку на тумбочку слева', 4.5); }, 4200);
+  setTimeout(() => toast('Подсказка: R у кровати — подложить подушки, будто ты уснул'), 11000);
 }
 
 /* ============================ HUD ============================ */
@@ -2717,7 +2803,7 @@ const TIPS = ['Присядь (C), чтобы двигаться тихо и п�
 let tipI = 0, tipT = 0;
 let invKey = '';
 function renderInv() {
-  const items = [['🎒', 'рюкзак', inv.backpack], ['🥾', 'ботинки', inv.sneakers], ['🔑', 'ключи', inv.keys], ['🗝️', 'ключ ПУ', inv.panelKey, 'ПУ'], ['📝', 'пароль', PCS.note], ['⚽', 'мячики', game.balls > 0, '', game.balls], ['🍬', 'конфеты', game.candies > 0, '', game.candies]];
+  const items = [['📖', 'учебник', game.book], ['🎒', 'рюкзак', inv.backpack], ['🥾', 'ботинки', inv.sneakers], ['🔑', 'ключи', inv.keys], ['🗝️', 'ключ ПУ', inv.panelKey, 'ПУ'], ['📝', 'пароль', PCS.note], ['⚽', 'мячики', game.balls > 0, '', game.balls], ['🍬', 'конфеты', game.candies > 0, '', game.candies]];
   const k = items.map(i => (i[2] ? 1 : 0) + ':' + (i[4] ?? '')).join(); if (k === invKey) return; invKey = k;
   $('invBar').classList.toggle('hidden', !items.some(i => i[2])); // видно только то, что уже взял
   $('invBar').innerHTML = items.filter(i => i[2]).map(([ic, name, on, tag, n]) => `<div class="slot ${on ? 'on' : ''}" title="${name}"><span class="ic">${ic}</span>${tag && on ? `<span class="tag">${tag}</span>` : ''}${n ? `<b>${n}</b>` : ''}<i>${name}</i></div>`).join('');
@@ -2725,7 +2811,7 @@ function renderInv() {
 function updateObjectives() {
   if (game.chore) { $('objectives').innerHTML = choreText(); return; }
   const o = [[inv.backpack, '🎒 Возьми рюкзак (в твоей комнате)'], [inv.sneakers, '🥾 Найди зимние ботинки (у входной двери)'], [inv.keys, '🔑 Найди ключи от двери (где-то в доме)'], [frontDoorOpen > 0 || frontDoorOpening, '🚪 Открой входную дверь'], [false, '🛷 Беги к калитке — там ждут Макар и Егор']];
-  $('objectives').innerHTML = '<h3>ЗАДАНИЯ</h3>' + o.map(([d, t]) => `<div class="o ${d ? 'done' : ''}">${d ? '✅' : '⬜'} ${t}</div>`).join('') +
+  $('objectives').innerHTML = '<h3>ЗАДАНИЯ</h3>' + (game.book ? '<div class="o">📖 Положи книжку на тумбочку</div>' : '') + o.map(([d, t]) => `<div class="o ${d ? 'done' : ''}">${d ? '✅' : '⬜'} ${t}</div>`).join('') +
     `<div class="o">🍬 Конфеты: ${game.candies}/${candyTotal}</div>` + (PCS.note ? `<div class="o">📝 Пароль от компа: <b>BRONISLAV2018</b></div>` : '') + (inv.panelKey ? `<div class="o">🔑 Ключ от панели (панель — в подвале)</div>` : '') + (panelState.doorOpen ? `<div class="o" style="color:#7dff8a">🚪 Задняя дверь на кухне открыта!</div>` : '') + (game.alarm > 0 ? `<div class="tip" style="color:#ff8a7a">⚠️ Родители ищут тебя! (${Math.ceil(game.alarm)})</div>` : `<div class="tip">💡 ${TIPS[tipI]}</div>`);
 }
 function buildStatus() {
@@ -2750,7 +2836,7 @@ function updateHUD(dt) {
   });
   if (hudT <= 0) {
     hudT = .25;
-    $('chipCrouch').textContent = game.hidden ? '🙈 Спрятан' : player.crouch ? '🧎 Присел' : '🧍 Стоя'; $('chipCrouch').classList.toggle('on', player.crouch || !!game.hidden);
+    $('chipCrouch').textContent = game.hidden ? '🙈 Спрятан' : game.sit ? '📖 Сидишь' : player.crouch ? '🧎 Присел' : '🧍 Стоя'; $('chipCrouch').classList.toggle('on', player.crouch || !!game.hidden);
     renderInv(); 
     const mins = Math.floor(game.t / 6); $('clockHud').textContent = '15:' + String(Math.min(59, mins)).padStart(2, '0');
     if (game.alarm > 0) updateObjectives();
@@ -2764,6 +2850,7 @@ let currentIt = null, promptWas = '';
 const cellarThings = []; let cellarShown = false;
 const _ray2 = new THREE.Raycaster(); _ray2.far = 2.3;
 function updatePlayer(dt) {
+  if (game.sit) return sitTick(dt);
   if (cellarShown !== (player.level === -1)) { cellarShown = !cellarShown; for (const o of cellarThings) o.visible = cellarShown; }
   if (game.hidden) {
     const s = game.hidden; camera.position.set(s.cam.x, s.cam.y + Math.sin(game.t * 1.5) * .006, s.cam.z);
@@ -2901,7 +2988,7 @@ function updateWorld(dt) {
 /* ============================ ГЛАВНЫЙ ЦИКЛ ============================ */
 const clock = new THREE.Clock();
 function loop() {
-  requestAnimationFrame(loop);
+  requestAnimationFrame(loop); syncBook();
   const raw = clock.getDelta(); let dt = Math.min(raw, .05); if (game.state === 'playing') { perfTick(raw); dt *= TUNE.speed; }
   if (game.state === 'playing' && game.chore) { choreTick(dt); if (game.chore) { updateWorld(dt); updateHUD(dt); } }
   else if (game.state === 'playing') {
@@ -2985,7 +3072,7 @@ const chMat = (c, r = .7) => std(c, r);
 function startChore(p) {
   const pr = ensurePunishProps(), wash = p.kind === 'mom', C = game.chore = { kind: p.kind, p, wash, n: 0, total: wash ? 6 : 8, t: 0, end: 0, parts: [], sndT: 0, root: new THREE.Group() };
   for (const q of parents) { Object.assign(q, { state: 'task', anim: 'idle', sit: 0, sitTarget: 0, seat: null, curSpeed: 0, headTarget: 0, headYaw: 0, susp: 0, canSee: false, activity: q === p ? 'следит, как ты работаешь' : 'отдыхает' }); }
-  game.alarm = 0; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0; player.level = 0; player.fy = player.vy = player.vx = player.vz = 0; player.crouch = false; TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
+  game.alarm = 0; game.sit = null; game.book = false; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0; player.level = 0; player.fy = player.vy = player.vx = player.vz = 0; player.crouch = false; TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
   if (wash) {
     pr.dishes.visible = true; mom.x = 17.9; mom.z = 2.2; mom.yaw = Math.atan2(19.0 - 17.9, 2.75 - 2.2); dad.x = 15.8; dad.z = 6.85; dad.yaw = Math.PI;
     player.x = 19.0; player.z = 2.75; C.sx = 0; C.sy = 0; C.root.position.set(0, -.005, -.4); C.root.rotation.x = -.12; camera.add(C.root);
@@ -3956,7 +4043,7 @@ function endCutscene() {
   camera.fov = 72; camera.updateProjectionMatrix();
   frontDoor.rotation.y = 0; kidDoorTarget = 0; kidDoorAng = 0; kidDoor.rotation.y = 0; kidDoorCol.active = true; if (PCS.plugged) unplugPC();
   momPhone.visible = false; mom.anim = 'idle'; mom.x = 7.6; mom.z = 5.6; mom.yaw = Math.PI; mom.cycle = 0; mom.task = null; mom.nextTask();
-  player.x = 4.9; player.z = 2.4; player.yaw = Math.atan2(-(6.5 - 4.9), -(4.5 - 2.4)); player.pitch = -.05; player.h = 1.25;
+  player.h = 1.25; player.level = 0; game.book = true; sitDown(true); // сидит на кровати и учит уроки
   game.hidden = null; $('hideOverlay').className = ''; renderer.shadowMap.needsUpdate = true;
   game.state = 'ready'; $('pauseTitle').textContent = 'ГОТОВ К ПОБЕГУ?'; $('pauseText').innerHTML = 'Ты — Бронислав. Мама заперла тебя в комнате учить уроки.<br>Найди рюкзак, ботинки и ключи и выберись к друзьям!'; $('resumeBtn').textContent = 'НАЧАТЬ ПОБЕГ';
   $('pause').classList.remove('hidden');
@@ -4227,7 +4314,7 @@ game.state = 'menu';
 if (sessionStorage.getItem('pdr-auto')) { sessionStorage.removeItem('pdr-auto'); $('menu').classList.remove('hidden'); $('playBtn').textContent = 'ИГРАТЬ СНОВА'; }
 else $('menu').classList.remove('hidden');
 loop();
-window.__game = { mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
+window.__game = { bookIt, bookSpot, useIt, sitDown, mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
 </script>
 </body>
 </html>
