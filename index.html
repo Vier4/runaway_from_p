@@ -2249,13 +2249,14 @@ function caught(p, line) {
   p.say(line || pick(LINES[p.kind].caught), 1); sfx.caught(); p.state = 'caughtPose';
 }
 function nextTry(p) { // попытки ещё есть: тебя отводят обратно в детскую, вещи остаются
+  const back = roomAt(player.x, player.z) === 'kid' ? 'Тебя посадили за уроки.' : 'Тебя вернули в комнату.';
   const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { f.style.transition = ''; f.style.opacity = 0; }, 350);
   game.state = 'playing'; game.caughtBy = null; game.alarm = 0; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0;
   Object.assign(player, { level: 0, fy: 0, vy: 0, vx: 0, vz: 0, h: 1.25 }); TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
   Object.assign(p, { x: 7.6, z: 5.6, yaw: Math.PI, sit: 0, sitTarget: 0, seat: null });
   for (const q of parents) { const same = q !== p && q.state === 'task' && q.task && q.task.id !== 'search'; Object.assign(q, { susp: 0, canSee: false, sinceSeen: 99, hideSeen: false }); if (!same) q.nextTask(); }
   if (kidDoorTarget !== 0) closeKidDoor(); game.book = true; sitDown(true); updateObjectives();
-  p.say('А теперь сиди и учи уроки!', 1); toast(game.tries === 1 ? 'Тебя вернули в комнату. Осталась последняя попытка! ❤️' : `Тебя вернули в комнату. Осталось попыток: ${game.tries} ${'❤️'.repeat(game.tries)}`, 5);
+  p.say('А теперь сиди и учи уроки!', 1); toast(game.tries === 1 ? back + ' Осталась последняя попытка! ❤️' : `${back} Осталось попыток: ${game.tries} ${'❤️'.repeat(game.tries)}`, 5);
 }
 function checkTick() { // «Экстрим»: родители по очереди заходят каждые 5 минут по часам игры
   if (!DIFF.every || blind() || game.t < game.checkAt || game.alarm > 0) return;
@@ -2403,7 +2404,7 @@ class Parent {
       if (this.sit <= 0 && this.sitTarget === 0) this.seat = null;
     }
     if (cheat('freeze')) { this.susp = 0; this.canSee = false; this.activity = 'заморожен' + (this.kind === 'mom' ? 'а' : ''); this.animate(dt); return; }
-    if (this === mom) checkTick(); this.cabT = (this.cabT || 0) - dt; if (this.cabT <= 0) { this.cabT = .4; cabTick(this); }
+    if (this === mom) checkTick(); this.cabT = (this.cabT || 0) - dt; if (this.cabT <= 0) { this.cabT = .4; cabTick(this); pcSee(this, .4); }
     this.updateVision(dt);
     switch (this.state) {
       case 'task': this.updateTask(dt); break;
@@ -2521,7 +2522,7 @@ class Parent {
   }
   updateInvestigate(dt) {
     this.activity = 'идёт проверить шум!';
-    if (this.invPhase === 'go') { if (this.followPath(dt, 1.35 * this.speedMul())) { this.invPhase = 'look'; this.timer = 3.5; if (this.invTarget && Math.hypot(this.invTarget.x - 5.9, this.invTarget.z - 2.6) < 1.5) parentStopsMusic(this); parentArrivesAt(this); } }
+    if (this.invPhase === 'go') { if (this.followPath(dt, 1.35 * this.speedMul())) { this.invPhase = 'look'; this.timer = 3.5; if (this.invTarget && Math.hypot(this.invTarget.x - 5.9, this.invTarget.z - 2.6) < 1.5) pcBust(this); parentArrivesAt(this); } }
     else {
       this.timer -= dt; this.headTarget = Math.sin(this.timer * 2.2) * 1.1; this.activity = 'осматривается...';
       if (this.timer <= 0) { this.maybeCheckSpot(this.x, this.z, .35) || (this.sayL('calm', .5), this.resumeTask()); }
@@ -2840,7 +2841,7 @@ function beginPlay() {
 /* ============================ HUD ============================ */
 let toastT = 0;
 function toast(t, dur = 3) { if (isTouch) t = t.replace(/ ?\((C|Shift|E|G|R)\)/g, '').replace('нажми R', 'нажми 🛏️').replace('R у кровати', '🛏️ у кровати'); $('toast').innerHTML = t; $('toast').style.opacity = 1; toastT = dur; }
-const TIPS = ['Присядь (C), чтобы двигаться тихо и прятаться за мебелью.', 'В своей комнате ты в безопасности — там тебе и положено быть.', 'Родители заглядывают проверить, учишь ли ты уроки (кроме лёгкого режима).', 'В сложном режиме и в экстриме закрывай за собой шкафы!', 'Тёмные половицы в коридоре скрипят!', 'Кот в коридоре мяукает, если пройти рядом стоя.', 'Брось мячик — родители пойдут проверить шум.', 'Папа смотрит футбол в гостиной, а входная дверь — в прихожей.', 'Не наступи на Лего!', 'Компьютер можно снова воткнуть в розетку. А пароль... может, в шкафчике наверху?', 'В Терминале на компьютере есть секретные команды — напиши /help.', 'В ванной есть маленький люк в подвал. Там — панель управления умным домом.', 'С панели в подвале можно выключить папе телевизор или позвонить в дверь!', 'Шкафы, ванна и шторы — хорошие укрытия.'];
+const TIPS = ['Присядь (C), чтобы двигаться тихо и прятаться за мебелью.', 'В своей комнате ты в безопасности — там тебе и положено быть.', 'Родители заглядывают проверить, учишь ли ты уроки (кроме лёгкого режима).', 'В сложном режиме и в экстриме закрывай за собой шкафы!', 'Тёмные половицы в коридоре скрипят!', 'Кот в коридоре мяукает, если пройти рядом стоя.', 'Брось мячик — родители пойдут проверить шум.', 'Папа смотрит футбол в гостиной, а входная дверь — в прихожей.', 'Не наступи на Лего!', 'Если мама увидит включённый компьютер — накажет! Успей выдернуть вилку.', 'Компьютер можно снова воткнуть в розетку. А пароль... может, в шкафчике наверху?', 'В Терминале на компьютере есть секретные команды — напиши /help.', 'В ванной есть маленький люк в подвал. Там — панель управления умным домом.', 'С панели в подвале можно выключить папе телевизор или позвонить в дверь!', 'Шкафы, ванна и шторы — хорошие укрытия.'];
 let tipI = 0, tipT = 0;
 let invKey = '';
 function renderInv() {
@@ -2950,7 +2951,7 @@ function updatePlayer(dt) {
   const hits = _ray2.intersectObjects([...its, ...wallMeshes, ceil, cellarCeil], true);
   currentIt = null;
   if (hits.length && hits[0].object.userData.it && hits[0].object.userData.it.active) currentIt = hits[0].object.userData.it;
-  let lbl = currentIt ? currentIt.label() : ''; if (isTouch) lbl = lbl.replace(/<b>E<\/b> — /, '✋ ').replace(/<b>R<\/b> — /, '🛏️ '); if (lbl !== promptWas) $('prompt').innerHTML = promptWas = lbl;
+  let lbl = currentIt ? currentIt.label() : ''; if (isTouch) lbl = lbl.replace(/<b>E<\/b> — /, '✋ ').replace(/<b>R<\/b> — /, (currentIt && currentIt.altIc || '🛏️') + ' '); if (lbl !== promptWas) $('prompt').innerHTML = promptWas = lbl;
   if (currentIt && !lbl) currentIt = null;
   // победа
   if (player.z > 24.4) win();
@@ -3354,6 +3355,8 @@ function setPlug(plugged) {
   pcCord = rod(scene, 6.2, .3, 2.05, e.x, e.y + (plugged ? 0 : .002), e.z, .005, M.black, 6);
 }
 setPlug(true);
+function pcOff() { pcMusicStop(); PCS.on = false; PCS.unlocked = false; pcScreen('off'); sTone({ f: 300, f2: 120, dur: .4, gain: .06 }); }
+function pullPlug() { if (game.state === 'pc') closePC(); unplugPC(); sNoise({ dur: .07, freq: 1400, gain: .3 }); sTone({ f: 300, f2: 60, dur: .35, type: 'square', gain: .07, lp: 1500 }); toast('Вилка выдернута — компьютер выключен 🔌'); }
 function unplugPC() { setPlug(false); PCS.plugged = false; PCS.on = false; PCS.unlocked = false; pcMusicStop(); pcScreen('off'); }
 function plugPC() { setPlug(true); PCS.plugged = true; PCS.on = true; PCS.unlocked = false; sNoise({ dur: .05, freq: 1800, gain: .2 }); macChime(); pcScreen('login'); toast('Компьютер включился! Нужен пароль 🔒'); }
 function macChime() { // кнопка, вентилятор и аккорд включения; в «Экстриме» на него прибегают родители
@@ -3362,10 +3365,11 @@ function macChime() { // кнопка, вентилятор и аккорд вк
   if (DIFF.pcOn && game.state !== 'cutscene') for (const p of parents) p.hear(5.9, 2.6, 99, 'pc');
 }
 // большая невидимая «зона» вокруг вилки — по маленькой вилке трудно попасть
-const plugHit = new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .5), new THREE.MeshBasicMaterial({ visible: false })); plugHit.position.set(6.05, .12, 2.45); scene.add(plugHit);
-addInteract(plugHit, { label: () => PCS.plugged ? '' : '<b>E</b> — воткнуть вилку компьютера в розетку', act: () => { if (!PCS.plugged) plugPC(); } });
+const plugHit = new THREE.Mesh(new THREE.BoxGeometry(.62, .46, .52), new THREE.MeshBasicMaterial({ visible: false })); plugHit.position.set(6.09, .23, 2.45); scene.add(plugHit);
+addInteract(plugHit, { label: () => PCS.plugged ? '<b>E</b> — выдернуть вилку из розетки' : '<b>E</b> — воткнуть вилку компьютера в розетку', act: () => PCS.plugged ? pullPlug() : plugPC() });
 addInteract(window.__pcScr, {
-  label: () => !PCS.plugged ? 'Компьютер выключен из розетки — вилка лежит на полу' : !PCS.on ? '<b>E</b> — включить компьютер' : '<b>E</b> — сесть за компьютер',
+  label: () => !PCS.plugged ? 'Компьютер выключен из розетки — вилка лежит на полу' : !PCS.on ? '<b>E</b> — включить компьютер' : '<b>E</b> — сесть за компьютер &nbsp; <b>R</b> — выключить',
+  altIc: '⏻', altOn: () => PCS.on, alt: () => { if (PCS.on && !handsBusy()) { pcOff(); toast('Компьютер выключен'); } }, // можно и заблокированный, без пароля
   act: () => { if (!PCS.plugged) { toast('Сначала воткни вилку в розетку 🔌'); return; } if (!PCS.on) { PCS.on = true; PCS.unlocked = false; macChime(); pcScreen('login'); return; } openPC(); },
 });
 // шкафчик наверху (на восточной стене детской) — в нём записка с паролем
@@ -3425,17 +3429,18 @@ function drawOS(mode) {
 #mac .login input{margin-top:12px;width:240px;padding:8px 14px;border-radius:16px;border:none;background:rgba(255,255,255,.3);color:#fff;font-size:16px;outline:none;text-align:center}
 #mac .login input::placeholder{color:rgba(255,255,255,.8)}#mac .shake{animation:sh .4s}@keyframes sh{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
 #mac .btn2{padding:7px 16px;border-radius:8px;border:none;background:#0a84ff;color:#fff;font-size:14px;cursor:pointer;margin:6px 6px 0 0}#mac .btn2.g{background:#d8d8dc;color:#111}
+#macWarn{position:absolute;left:22px;top:16px;z-index:2;color:#fff;font-size:17px;font-weight:bold;background:#d22b1f;padding:8px 14px;border-radius:8px}
 #mac .closeMac{position:absolute;right:22px;top:16px;z-index:2;color:#fff;font-size:15px;cursor:pointer;background:rgba(0,0,0,.6);padding:6px 12px;border-radius:8px}`;
   document.head.appendChild(css);
   const d = document.createElement('div'); d.id = 'mac'; d.className = 'hidden';
-  d.innerHTML = `<div class="scr"><div class="wp" id="macWp"></div><div id="macView"></div></div><div class="closeMac" id="macClose">✕ Встать из-за компьютера (Esc)</div>`;
+  d.innerHTML = `<div class="scr"><div class="wp" id="macWp"></div><div id="macView"></div></div><div class="closeMac" id="macClose">✕ Встать из-за компьютера (Esc)</div><div class="closeMac" id="macPull" style="top:54px">🔌 Выдернуть из розетки</div><div class="hidden" id="macWarn">👂 Слышны шаги! Выключай компьютер!</div>`;
   document.body.appendChild(d);
-  $('macClose').onclick = closePC;
+  $('macClose').onclick = closePC; $('macPull').onclick = pullPlug;
 }
 function wpCss() { const w = WALLS[PCS.wall]; return `linear-gradient(135deg,${w[0]},${w[1]} 60%,${w[2]})`; }
 function openPC() {
   game.state = 'pc'; if (document.pointerLockElement) document.exitPointerLock();
-  $('mac').classList.remove('hidden'); $('macWp').style.background = wpCss(); $('hud').classList.add('hidden');
+  $('macWarn').classList.add('hidden'); $('mac').classList.remove('hidden'); $('macWp').style.background = wpCss(); $('hud').classList.add('hidden');
   PCS.unlocked ? macDesktop() : macLogin();
 }
 function closePC() {
@@ -3444,7 +3449,8 @@ function closePC() {
 }
 function macLogin() {
   $('macView').innerHTML = `<div class="login"><div class="clock">16:07</div><div>понедельник, 2 декабря</div><div class="ava">Б</div><div style="margin-top:10px;font-size:18px">Бронислав</div>
-    <input id="macPass" type="password" placeholder="Введите пароль" autocomplete="off"><div id="macHint" style="margin-top:10px;font-size:13px;opacity:.85">${PCS.note ? 'Пароль на записке: BRONISLAV2018' : 'Подсказка: пароль спрятан в шкафчике наверху 🗄️'}</div></div>`;
+    <input id="macPass" type="password" placeholder="Введите пароль" autocomplete="off"><div id="macHint" style="margin-top:10px;font-size:13px;opacity:.85">${PCS.note ? 'Пароль на записке: BRONISLAV2018' : 'Подсказка: пароль спрятан в шкафчике наверху 🗄️'}</div><button class="btn2 g" id="macOff" style="margin-top:18px">⏻ Выключить</button></div>`;
+  $('macOff').onclick = () => macApp('off');
   const inp = $('macPass'); setTimeout(() => inp.focus(), 50);
   inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { if (inp.value.trim().toUpperCase() === 'BRONISLAV2018') { PCS.unlocked = true; sTone({ f: 880, dur: .12, gain: .08 }); pcScreen('desktop'); macDesktop(); } else { inp.value = ''; inp.classList.remove('shake'); void inp.offsetWidth; inp.classList.add('shake'); $('macHint').textContent = 'Неверный пароль'; sTone({ f: 200, dur: .2, type: 'square', gain: .06, lp: 1200 }); } } if (e.key === 'Escape') closePC(); };
 }
@@ -3487,7 +3493,7 @@ function macApp(a) {
     const inp = $('tIn'); setTimeout(() => inp.focus(), 50);
     inp.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') { termRun(inp.value); inp.value = ''; } if (e.key === 'Escape') closePC(); };
   } else if (a === 'off') {
-    PCS.on = false; PCS.unlocked = false; pcMusicStop(); pcScreen('off'); sTone({ f: 300, f2: 120, dur: .4, gain: .06 }); closePC(); toast('Компьютер выключен');
+    pcOff(); closePC(); toast('Компьютер выключен');
   }
 }
 function macTopBar() { const r = $('macView').querySelector('.bar .r'); if (r) r.textContent = (PCS.music ? '♪ ' : '') + 'пн 16:07'; }
@@ -3524,13 +3530,19 @@ function pcMusicTick(dt) {
   }
   if (pcMusicNoiseT <= 0) { pcMusicNoiseT = 1.5; for (const p of parents) p.hear(5.9, 2.6, 16, 'music'); }
 }
-// родитель пришёл на музыку: выключает её и компьютер
-function parentStopsMusic(p) {
-  const loud = PCS.music; if (!loud && !(DIFF.pcOn && PCS.on)) return false;
-  pcMusicStop(); PCS.on = false; PCS.unlocked = false; pcScreen('off'); sTone({ f: 300, f2: 120, dur: .4, gain: .06 });
-  p.say(!loud ? (p.kind === 'mom' ? 'Опять компьютер?! Я всё слышу! Выключаю! Учи уроки!' : 'Так, компьютер выключаем! Марш за уроки!') : p.kind === 'mom' ? 'Бронислав! Какая ещё музыка?! Учи уроки! Компьютер выключаю!' : 'Это что за дискотека?! Всё, компьютер выключен!', 1);
-  if (game.state === 'pc') { closePC(); } toast((p.kind === 'mom' ? 'Мама' : 'Папа') + ' выключил' + (p.kind === 'mom' ? 'а' : '') + ' компьютер 😬');
+// родитель увидел включённый компьютер: папа просто выключает, а мама наказывает
+function pcBust(p) {
+  if (!PCS.on || blind()) return false;
+  const loud = PCS.music, m = p.kind === 'mom', here = roomAt(player.x, player.z) === 'kid' && player.level === 0 && (!game.hidden || game.hidden === HIDES.bed);
+  pcOff(); if (game.state === 'pc') closePC();
+  if (!m) { p.say(loud ? 'Это что за дискотека?! Всё, компьютер выключен!' : 'Так, компьютер выключаем! Марш за уроки!', 1); toast('Папа выключил компьютер 😬'); return true; }
+  if (!here) { if (game.alarm > 0) p.say('И компьютер включён! Ну, Бронислав!', 1); else triggerAlarm(p, 'Компьютер включён, а тебя нет?! Бронислав!', 'Мама увидела включённый компьютер! Родители ищут тебя! 😱'); return true; }
+  caught(p, loud ? 'Музыка вместо уроков?! Всё, ты наказан!' : 'Компьютер включён?! А уроки?! Всё, ты наказан!'); toast('Мама увидела включённый компьютер! 😱', 2.3);
   return true;
+}
+function pcSee(p, dt) { // есть чуть больше секунды, чтобы успеть его выключить
+  p.pcT = PCS.on && p.state !== 'chase' && p.state !== 'caughtPose' && roomAt(p.x, p.z) === 'kid' ? (p.pcT || 0) + dt : 0; if (p.pcT > 1.3) { p.pcT = 0; pcBust(p); }
+  if (game.state === 'pc') $('macWarn').classList.toggle('hidden', blind() || !parents.some(q => q.curSpeed > 0 && (q.state === 'investigate' || (q.task && q.task.special === 'bedcheck')) && Math.hypot(q.x - 5.9, q.z - 2.6) < 7));
 }
 function winterTick(dt) {
   snowFall.uniforms.uTime.value += dt; snowFall.uniforms.uCenter.value.copy(camera.position); sky.position.copy(camera.position);
@@ -4297,7 +4309,7 @@ if (isTouch) {
   document.querySelector('#cheats .kbd').textContent = 'Кнопки ⬆️ ⬇️ и 🛬 на экране'; document.querySelector('#cheats .kbd2').textContent = 'В игре: кнопка 📦';
   document.querySelector('.controls').innerHTML = '<b>Слева</b><span>джойстик — ходить</span><b>Справа</b><span>веди пальцем — смотреть</span><b>✋</b><span>взять / открыть / спрятаться</span><b>🏃 🧎</b><span>бежать (громко!) / присесть (тихо)</span><b>⚽ 🛏️</b><span>бросить мячик / подложить подушки</span>';
   setInterval(() => { // подсветка кнопок и чёткость картинки под скорость телефона
-    $('tAct').classList.toggle('hot', !!currentIt || !!game.hidden); $('tCrouch').classList.toggle('on', player.crouch); $('tAlt').classList.toggle('hidden', !(currentIt && currentIt.alt && !game.decoy));
+    $('tAct').classList.toggle('hot', !!currentIt || !!game.hidden); $('tCrouch').classList.toggle('on', player.crouch); $('tAlt').classList.toggle('hidden', !(currentIt && currentIt.alt && (currentIt.altOn ? currentIt.altOn() : !game.decoy))); if (currentIt && currentIt.alt) $('tAlt').textContent = currentIt.altIc || '🛏️';
   }, 150);
 }
 let perfN = 0, perfT = 0, perfR = renderer.getPixelRatio();
