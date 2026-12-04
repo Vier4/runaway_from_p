@@ -185,6 +185,7 @@ html{overscroll-behavior:none}canvas{touch-action:none}
 .touch .btn{padding:11px 24px;font-size:18px;margin:6px;touch-action:manipulation}
 .touch .story{font-size:14px;margin:10px auto 6px}
 .touch #menu h1{font-size:clamp(30px,6.5vw,60px)}
+#diffInfo{font-size:14px;color:#ffe27a;min-height:20px;margin:4px 12px 2px;text-align:center}.diff button[data-d=extreme]{border-color:#ff7a5a;color:#ffc9b8}.diff button[data-d=extreme].on{background:#ff6a45;color:#2a0600}
 .touch .diff{flex-wrap:wrap}.touch .diff button{font-size:14px;padding:8px 14px}
 .touch .controls{font-size:12px;margin-top:8px}
 .touch #pause h2,.touch #endScreen h2{font-size:34px}.touch #endText{font-size:15px;margin:8px auto}.touch #endStats{font-size:13px;margin-bottom:6px}
@@ -269,7 +270,9 @@ html{overscroll-behavior:none}canvas{touch-action:none}
     <button data-d="easy">Лёгкий</button>
     <button data-d="normal" class="on">Нормальный</button>
     <button data-d="hard">Сложный</button>
+    <button data-d="extreme">🔥 Экстрим</button>
   </div>
+  <div id="diffInfo"></div>
   <div><button class="btn" id="playBtn">ИГРАТЬ</button><button class="btn" id="endingsBtn" style="background:linear-gradient(#cfe6ff,#7fb8ff);box-shadow:0 5px 0 #2a5a9a">🏆 КОНЦОВКИ</button><button class="btn blue hidden" id="adminBtn"><svg class="ap-ico" aria-hidden="true"><use href="#adminLogo"/></svg>АДМИН-ПАНЕЛЬ</button></div>
   <div class="controls">
     <b>W A S D</b><span>ходить</span>
@@ -397,11 +400,12 @@ try { const sv = JSON.parse(localStorage.getItem('pdr-admin') || '{}'); for (con
 let adminOn = false; try { adminOn = localStorage.getItem('pdr-admin-forever') === '1'; } catch (e) { }
 const cheat = k => adminOn && CHEATS[k], anyCheat = () => adminOn && Object.values(CHEATS).some(Boolean);
 const blind = () => DIFF.practice || cheat('ghost') || cheat('freeze'); // родители тебя не замечают
-const DIFFS = {
-  practice: { range: 1.0, rate: 1.0, chase: 1.0, label: 'Практика', practice: true },
-  easy:   { range: 0.75, rate: 0.6, chase: 0.88, label: 'Лёгкий' },
-  normal: { range: 1.0,  rate: 1.0, chase: 1.0,  label: 'Нормальный' },
-  hard:   { range: 1.2,  rate: 1.45, chase: 1.1, label: 'Сложный' },
+const DIFFS = { // tries — попытки, checks — ходят проверять детскую, hear — слух, cabs — замечают открытые шкафы, every — проверка по часам (30 с = 5 минут на часах игры), pcOn — слышат включение компьютера
+  practice: { range: 1.0, rate: 1.0, chase: 1.0, tries: 1, hear: 1, label: 'Практика', practice: true, info: 'Родители тебя не видят и не слышат. Спокойно изучай дом!' },
+  easy:   { range: 0.75, rate: 0.6, chase: 0.88, tries: 3, hear: 1, label: 'Лёгкий', info: '❤️❤️❤️ 3 попытки. Родители не ходят тебя проверять.' },
+  normal: { range: 1.0,  rate: 1.0, chase: 1.0, tries: 2, hear: 1, checks: true, label: 'Нормальный', info: '❤️❤️ 2 попытки. Мама и папа заходят тебя проверить.' },
+  hard:   { range: 1.2,  rate: 1.45, chase: 1.1, tries: 1, hear: 1.6, checks: true, cabs: true, label: 'Сложный', info: '❤️ 1 попытка. Родители лучше слышат и замечают открытые шкафы.' },
+  extreme: { range: 1.3, rate: 1.6, chase: 1.14, tries: 1, hear: 1.9, checks: true, cabs: true, every: 30, pcOn: true, label: 'Экстрим', info: '❤️ 1 попытка. Проверка каждые 5 минут, и родители прибегают даже на звук включения компьютера!' },
 };
 let DIFF = DIFFS[sessionStorage.getItem('pdr-diff') || 'normal'] || DIFFS.normal;
 
@@ -2009,8 +2013,12 @@ addInteract(kidBed, {
 HIDES.bed = { name: 'кровать', stand: { x: 1.55, z: 1.6 }, cam: { x: .72, y: .8, z: .5 }, yaw: Math.atan2(-(6.5 - .72), -(4.5 - .5)), overlay: 'bed', meshes: [], obj: kidBed };
 HIDES.livingCurtain = { name: 'штора', stand: { x: 19.15, z: 9.62 }, cam: { x: 19.86, y: 1.3, z: 9.62 }, yaw: Math.PI / 2, overlay: 'curtain', meshes: [livingCurtainRef.curtain], obj: livingCurtainRef.curtain };
 for (const k in HIDES) { const h = HIDES[k]; h.id = k; h.faceYaw = Math.atan2(h.cam.x - h.stand.x, h.cam.z - h.stand.z); }
-addInteract(HIDES.kidWardrobe.obj, { label: () => '<b>E</b> — спрятаться в шкаф', act: () => hideIn(HIDES.kidWardrobe) });
-addInteract(HIDES.parentsWardrobe.obj, { label: () => '<b>E</b> — спрятаться в шкаф', act: () => hideIn(HIDES.parentsWardrobe) });
+function addWardrobe(h) { // открытый шкаф сначала закрываешь; во время погони E сразу прячет
+  const shut = () => h.left && !parents.some(p => p.state === 'chase');
+  addInteract(h.obj, { label: () => shut() ? '<b>E</b> — закрыть шкаф' : '<b>E</b> — спрятаться в шкаф', act: () => { if (shut()) { h.left = false; sNoise({ dur: .12, freq: 320, gain: .25 }); } else { h.left = false; hideIn(h); } } });
+}
+addWardrobe(HIDES.kidWardrobe);
+addWardrobe(HIDES.parentsWardrobe);
 addInteract(HIDES.bath.obj, { label: () => '<b>E</b> — спрятаться в ванне за шторкой', act: () => hideIn(HIDES.bath) });
 addInteract(HIDES.bath.meshes[0], { label: () => '<b>E</b> — спрятаться в ванне за шторкой', act: () => hideIn(HIDES.bath) });
 addInteract(HIDES.livingCurtain.obj, { label: () => '<b>E</b> — спрятаться за шторой', act: () => hideIn(HIDES.livingCurtain) });
@@ -2200,7 +2208,7 @@ function speak(who, text, vol = 1, dur) {
 }
 
 /* ============================ ИГРОВОЕ СОСТОЯНИЕ ============================ */
-const game = { state: 'loading', t: 0, alarm: 0, hidden: null, decoy: false, spotted: 0, candies: 0, balls: 1, flashlight: false, noise: 0, toyBoxTaken: false, endT: 0, caughtBy: null, hints: {}, hideYaw: 0, hidePitch: 0, chaseMusicT: 0, beat: 0, heartT: 0, cricketT: 2, tickT: 1, meteorT: 3 };
+const game = { state: 'loading', t: 0, alarm: 0, hidden: null, decoy: false, spotted: 0, candies: 0, balls: 1, flashlight: false, noise: 0, toyBoxTaken: false, endT: 0, caughtBy: null, tries: 1, checkAt: 0, checkN: 0, hints: {}, hideYaw: 0, hidePitch: 0, chaseMusicT: 0, beat: 0, heartT: 0, cricketT: 2, tickT: 1, meteorT: 3 };
 const player = { fy: 0, vy: 0, landing: false, level: 0, x: 1.55, z: 1.6, vx: 0, vz: 0, yaw: 0, pitch: 0, h: 1.25, crouch: false, stamina: 1, bob: 0, stepAcc: 0, speed: 0, running: false };
 const keysDown = {};
 
@@ -2218,6 +2226,7 @@ function hideIn(spot) {
 function unhide() {
   const s = game.hidden; if (!s) return; game.hidden = null;
   s.meshes.forEach(m => m && (m.visible = true)); if (s.doors) s.doors.forEach(d => d.pv.visible = true);
+  if (s.doors && DIFF.cabs) { s.left = true; if (!game.hints.cabs) { game.hints.cabs = 1; toast('Шкаф остался открытым! Закрой его (E), а то родители заметят', 4); } }
   $('hideOverlay').className = ''; player.x = s.stand.x; player.z = s.stand.z; player.yaw = s.yaw + Math.PI; player.pitch = 0; sfx.rustle();
   if (s === HIDES.bed && !game.hints.decoy) { game.hints.decoy = 1; setTimeout(() => toast('Совет: у кровати нажми R — подложишь подушки, и мама решит, что ты спишь'), 600); }
 }
@@ -2226,11 +2235,11 @@ function makeNoise(x, z, r, kind) {
   for (const p of parents) p.hear(x, z, r, kind);
 }
 function pickupFx(text) { sfx.pick(); toast(text); updateObjectives(); }
-function triggerAlarm(by) {
+function triggerAlarm(by, line, msg) {
   if (game.alarm > 0) return; game.alarm = 45;
-  by.say(by.kind === 'mom' ? 'Бронислав?! Где ты?! В комнате никого нет!' : 'Где Бронислав?!', 1);
-  toast('Мама заметила, что тебя нет в комнате! Родители ищут тебя! 😱'); sfx.alert();
-  setTimeout(() => { const d = parents.find(p => p !== by); if (d && game.state === 'playing') d.say(d.kind === 'dad' ? 'Что?! Сейчас найдём!' : 'Ищи в комнатах!', .8); }, 2200);
+  by.say(line || (by.kind === 'mom' ? 'Бронислав?! Где ты?! В комнате никого нет!' : 'Где Бронислав?! В комнате его нет!'), 1);
+  toast(msg || (by.kind === 'mom' ? 'Мама заметила' : 'Папа заметил') + ', что тебя нет в комнате! Родители ищут тебя! 😱'); sfx.alert();
+  setTimeout(() => { const d = parents.find(p => p !== by); if (d && game.state === 'playing' && game.alarm > 0) d.say(d.kind === 'dad' ? 'Что?! Сейчас найдём!' : 'Ищи в комнатах!', .8); }, 2200);
   for (const p of parents) if (p.state !== 'chase') p.nextTask();
 }
 function caught(p, line) {
@@ -2238,6 +2247,34 @@ function caught(p, line) {
   game.state = 'caught'; game.caughtBy = p; game.endT = 0; game.sit = null;
   if (game.hidden) { const s = game.hidden; game.hidden = null; s.meshes.forEach(m => m && (m.visible = true)); if (s.doors) s.doors.forEach(d => { d.pv.visible = true; d.pv.rotation.y = d.s * 1.6; }); $('hideOverlay').className = ''; camera.position.set(s.cam.x, s.cam.y, s.cam.z); }
   p.say(line || pick(LINES[p.kind].caught), 1); sfx.caught(); p.state = 'caughtPose';
+}
+function nextTry(p) { // попытки ещё есть: тебя отводят обратно в детскую, вещи остаются
+  const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { f.style.transition = ''; f.style.opacity = 0; }, 350);
+  game.state = 'playing'; game.caughtBy = null; game.alarm = 0; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0;
+  Object.assign(player, { level: 0, fy: 0, vy: 0, vx: 0, vz: 0, h: 1.25 }); TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
+  Object.assign(p, { x: 7.6, z: 5.6, yaw: Math.PI, sit: 0, sitTarget: 0, seat: null });
+  for (const q of parents) { const same = q !== p && q.state === 'task' && q.task && q.task.id !== 'search'; Object.assign(q, { susp: 0, canSee: false, sinceSeen: 99, hideSeen: false }); if (!same) q.nextTask(); }
+  if (kidDoorTarget !== 0) closeKidDoor(); game.book = true; sitDown(true); updateObjectives();
+  p.say('А теперь сиди и учи уроки!', 1); toast(game.tries === 1 ? 'Тебя вернули в комнату. Осталась последняя попытка! ❤️' : `Тебя вернули в комнату. Осталось попыток: ${game.tries} ${'❤️'.repeat(game.tries)}`, 5);
+}
+function checkTick() { // «Экстрим»: родители по очереди заходят каждые 5 минут по часам игры
+  if (!DIFF.every || blind() || game.t < game.checkAt || game.alarm > 0) return;
+  const free = q => q.state === 'task' && q.task && q.task.special !== 'bedcheck', a = parents[game.checkN % 2], b = parents[(game.checkN + 1) % 2], p = free(a) ? a : free(b) ? b : null; if (!p) return;
+  game.checkN++; game.checkAt = (Math.floor(game.t / DIFF.every) + 1) * DIFF.every; p.nextTask(p.kind === 'mom' ? MOM_TASKS.kidcheck : DAD_TASKS.kidcheck);
+}
+function cabTick(p) { // сложный и экстрим: родители замечают открытые шкафы
+  if (!DIFF.cabs || blind() || p.state === 'chase' || p.state === 'caughtPose') return;
+  const room = roomAt(p.x, p.z), near = (x, z) => roomAt(x, z) === room && Math.hypot(x - p.x, z - p.z) < 4.5; let what = '';
+  for (const h of [HIDES.kidWardrobe, HIDES.parentsWardrobe]) if (h.left && near(h.stand.x, h.stand.z)) { h.left = false; what = 'шкаф'; }
+  const note = PCS.cabOpen && near(5.9, 3.0); if (note) { PCS.cabOpen = false; what = 'шкафчик'; }
+  if (!what) return;
+  sfx.door(); const m = p.kind === 'mom', who = m ? 'Мама' : 'Папа';
+  if (roomAt(player.x, player.z) === 'kid' && player.level === 0 && room === 'kid' && (!game.hidden || game.hidden === HIDES.bed)) {
+    const took = note && PCS.note; if (took) { PCS.note = false; noteMesh.visible = true; } if (note && PCS.plugged) { if (game.state === 'pc') closePC(); unplugPC(); } updateObjectives();
+    p.say(note ? 'Ты зачем в шкафчик лазил?! Никакого компьютера!' : 'Почему шкаф открыт?! Закрывай за собой!', 1); sfx.alert();
+    toast(`${who} заметил${m ? 'а' : ''} открытый ${what}!` + (took ? ` И забрал${m ? 'а' : ''} записку с паролем 😬` : ' 😬'), 4);
+  } else if (game.alarm > 0) p.say('И шкаф открыт! Он где-то здесь!', .9);
+  else triggerAlarm(p, 'Почему ' + what + ' открыт?! Бронислав, ты где?!', `${who} заметил${m ? 'а' : ''} открытый ${what}! Родители ищут тебя! 😱`);
 }
 function win() {
   if (game.state !== 'playing') return; game.state = 'won'; game.ending = 'gate'; game.endT = 0; sfx.win();
@@ -2292,6 +2329,7 @@ const DAD_TASKS = {
   window: { id: 'window', pt: [18.9, 10.2], yaw: Math.PI / 2, dur: [5, 7], anim: 'idle', text: 'смотрит в окно (гостиная)', line: ['Машина на месте...'] },
   door: { id: 'door', pt: [9.4, 12.2], yaw: 0, dur: [3, 4], anim: 'work', text: 'проверяет дверь!', line: ['Закрыто? Закрыто.'] },
 };
+DAD_TASKS.kidcheck = { ...MOM_TASKS.kidcheck, pt: [2.9, 3.0], yaw: Math.atan2(.72 - 2.9, 1.1 - 3.0) };
 const SEARCH_PTS = [[3.4, 2.8], [9.0, 2.6], [3.8, 9.2], [9.0, 6.25], [13.6, 4.0], [17.6, 4.2], [13.4, 9.0], [15.8, 11.0], [9.3, 11.0], [18.2, 10.5]];
 
 class Parent {
@@ -2335,12 +2373,13 @@ class Parent {
     this.cycle++;
     if (this.kind === 'mom') {
       if (this.cycle === 1) return MOM_TASKS.laundry;
-      if (!blind() && (this.cycle === 2 || (this.sinceCheck >= 2 && Math.random() < .55) || this.sinceCheck >= 4)) { this.sinceCheck = 0; return MOM_TASKS.kidcheck; } // в практике детскую не проверяет
+      if (DIFF.checks && !DIFF.every && !blind() && (this.cycle === 2 || (this.sinceCheck >= 2 && Math.random() < .55) || this.sinceCheck >= 4)) { this.sinceCheck = 0; return MOM_TASKS.kidcheck; } // в практике детскую не проверяет
       this.sinceCheck++;
       const opts = ['dishes', 'bath', 'tv', 'hallwin', 'laundry'].filter(k => k !== this.lastTaskId);
       return MOM_TASKS[pick(opts)];
     }
     if (this.lastTaskId !== 'sofa') return DAD_TASKS.sofa;
+    if (DIFF.checks && !DIFF.every && !blind() && (!this.checked || Math.random() < .4)) { this.checked = true; return DAD_TASKS.kidcheck; }
     const r = Math.random(); return r < .45 ? DAD_TASKS.fridge : r < .65 ? DAD_TASKS.bath : r < .82 ? DAD_TASKS.window : DAD_TASKS.door;
   }
   alarmTask() {
@@ -2351,7 +2390,7 @@ class Parent {
     }
     const r = pick(SEARCH_PTS); return { id: 'search', pt: r, yaw: rand(-3, 3), dur: [2, 3.5], anim: 'look', text: 'ищет тебя!', walkText: 'ищет тебя!' };
   }
-  nextTask() { const def = this.routine(); this.task = def; this.lastTaskId = def.id; this.state = 'task'; this.phase = 'walk'; this.goTo(def.pt[0], def.pt[1]); }
+  nextTask(forced) { const def = forced || this.routine(); this.task = def; this.lastTaskId = def.id; this.state = 'task'; this.phase = 'walk'; this.goTo(def.pt[0], def.pt[1]); }
   resumeTask() { this.state = 'task'; this.susp = Math.min(this.susp, .1); if (!this.task || game.alarm > 0) return this.nextTask(); this.phase = 'walk'; this.goTo(this.task.pt[0], this.task.pt[1]); }
   speedMul() { return game.alarm > 0 ? 1.55 : 1; }
   update(dt) {
@@ -2364,6 +2403,7 @@ class Parent {
       if (this.sit <= 0 && this.sitTarget === 0) this.seat = null;
     }
     if (cheat('freeze')) { this.susp = 0; this.canSee = false; this.activity = 'заморожен' + (this.kind === 'mom' ? 'а' : ''); this.animate(dt); return; }
+    if (this === mom) checkTick(); this.cabT = (this.cabT || 0) - dt; if (this.cabT <= 0) { this.cabT = .4; cabTick(this); }
     this.updateVision(dt);
     switch (this.state) {
       case 'task': this.updateTask(dt); break;
@@ -2403,11 +2443,11 @@ class Parent {
   checkSpotNow(spot) {
     if (spot === HIDES.bed) {
       if (!game.hidden && roomAt(player.x, player.z) === 'kid') {
-        if (game.alarm > 0) { game.alarm = 0; this.say('Вот ты где! Сиди и учи уроки!', 1); toast('Фух... Мама решила, что ты просто был в туалете'); }
+        if (game.alarm > 0) { game.alarm = 0; this.say('Вот ты где! Сиди и учи уроки!', 1); toast('Фух... ' + (this.kind === 'mom' ? 'Мама решила' : 'Папа решил') + ', что ты просто был в туалете'); }
         else if (game.book && game.sit) this.say(pick(['Молодец, учишь уроки!', 'Вот умница! Читай дальше.', 'Учишь? Правильно!']), .7);
         else this.sayL('ok', .7);
       } else if (game.hidden === HIDES.bed) {
-        if (game.alarm > 0) { game.alarm = 0; this.say('Вот ты где! А ну спи давай!', 1); toast('Фух... Мама решила, что ты просто был в туалете'); }
+        if (game.alarm > 0) { game.alarm = 0; this.say('Вот ты где! А ну спи давай!', 1); toast('Фух... ' + (this.kind === 'mom' ? 'Мама решила' : 'Папа решил') + ', что ты просто был в туалете'); }
         else this.sayL('sleep', .6);
       } else if (game.hidden === HIDES.kidWardrobe && game.decoy) { this.sayL('sleep', .6);
       } else if (game.decoy) {
@@ -2415,7 +2455,7 @@ class Parent {
       } else if (game.alarm <= 0 && !this.canSee && !blind()) triggerAlarm(this);
       return;
     }
-    if (spot.doors) { spot.openT = 1.6; }
+    if (spot.doors) { spot.openT = 1.6; spot.left = false; }
     if (spot.meshes) spot.peekT = 1.6;
     if (game.hidden === spot && !blind()) { caught(this, pick(LINES[this.kind].found)); return; }
     if (this.speakCd <= 0) this.sayL('empty', .4);
@@ -2468,16 +2508,16 @@ class Parent {
     if (this.state === 'chase' || this.state === 'caughtPose' || (game.state !== 'playing' && game.state !== 'pc' && game.state !== 'panel')) return;
     if (blind()) return; // в практике родители на шум не идут
     const d = Math.hypot(x - this.x, z - this.z); const walls = !segClear(this.x, this.z, x, z, 0, true);
-    const eff = kind === 'music' ? r * (walls ? .75 : 1) : r * .55 * (walls ? .45 : 1) * (this.sit > .5 ? .6 : 1) * (game.alarm > 0 ? 1.2 : 1); // слышат хуже (кроме громкой музыки)
+    const eff = kind === 'pc' ? 99 : kind === 'music' ? r * (walls ? .75 : 1) : r * .55 * (walls ? .45 : 1) * (this.sit > .5 ? .6 : 1) * (game.alarm > 0 ? 1.2 : 1) * DIFF.hear; // слышат хуже (кроме громкой музыки)
     if (d > eff) return;
-    if (kind !== 'ball' && d < eff * .3 && !walls) this.susp = Math.min(.6, this.susp + .15);
-    this.investigate(x, z, false, kind === 'music');
+    if (kind !== 'ball' && kind !== 'pc' && d < eff * .3 && !walls) this.susp = Math.min(.6, this.susp + .15);
+    this.investigate(x, z, false, kind === 'music' || kind === 'pc' ? kind : '');
   }
   investigate(x, z, fromSight, kindMusic) {
     if (this.state === 'chase' || this.state === 'caughtPose') return;
     const fresh = this.state !== 'investigate';
     this.state = 'investigate'; this.invPhase = 'go'; this.goTo(x, z); this.invTarget = { x, z };
-    if (fresh) { sfx.question(); if (kindMusic) this.say(this.kind === 'mom' ? 'Это что за музыка?! Бронислав!' : 'Кто там музыку врубил?!', .8); else this.sayL(fromSight ? 'seen' : 'hear', .7); }
+    if (fresh) { sfx.question(); if (kindMusic === 'pc') this.say(this.kind === 'mom' ? 'Это что, компьютер включился?! Бронислав!' : 'Я слышу компьютер! А ну-ка...', .9); else if (kindMusic) this.say(this.kind === 'mom' ? 'Это что за музыка?! Бронислав!' : 'Кто там музыку врубил?!', .8); else this.sayL(fromSight ? 'seen' : 'hear', .7); }
   }
   updateInvestigate(dt) {
     this.activity = 'идёт проверить шум!';
@@ -2738,9 +2778,9 @@ const ENDINGS = [
   { id: 'gate', icon: '🛷', name: 'К друзьям на горку', desc: 'Бронислав выходит через входную дверь в прихожей и бежит к Макару и Егору у калитки.',
     steps: ['Положи книжку на тумбочку у кровати (E) и открой дверь детской.', 'Возьми рюкзак у стола в детской.', 'Найди ключи — они каждый раз в новом месте: на тумбочке в спальне родителей, на кухонном столе или в вазочке в прихожей.', 'Возьми зимние ботинки на полке в прихожей у входной двери.', 'Открой входную дверь (E) и беги по дорожке в калитку.'] },
   { id: 'mom', icon: '👩', name: 'Мама тебя поймала', desc: 'Мама ловит Бронислава. Наказание: перемыть целую гору посуды и неделю без компьютера.',
-    steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Выйди из детской и попадись маме на глаза: например, зайди на кухню, пока она моет посуду.', 'Не прячься и не убегай — пусть мама тебя догонит.'] },
+    steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Выйди из детской и попадись маме на глаза: например, зайди на кухню, пока она моет посуду.', 'Не прячься и не убегай — пусть мама тебя догонит.', 'Если попытки ещё остались, попадись снова: наказание будет на последней.'] },
   { id: 'dad', icon: '👨', name: 'Папа тебя поймал', desc: 'Папа ловит Бронислава. Наказание: чистить снег во всём дворе до самой калитки.',
-    steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Зайди в гостиную и пройди перед папой, пока он смотрит футбол на диване.', 'Не убегай — пусть папа тебя догонит.'] },
+    steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Зайди в гостиную и пройди перед папой, пока он смотрит футбол на диване.', 'Не убегай — пусть папа тебя догонит.', 'Если попытки ещё остались, попадись снова: наказание будет на последней.'] },
   { id: 'house', icon: '🏠', name: 'Сбежал из дома', desc: 'Бронислав открывает заднюю дверь на кухне через панель управления в подвале и убегает по сугробам.',
     steps: ['Положи книжку на тумбочку у кровати (E) и возьми рюкзак у стола в детской.', 'Найди ключ от панели управления (синяя бирка «ПУ»): на второй тумбочке в спальне родителей, на полочке над унитазом в ванной или на кухне у разделочной доски.', 'Возьми зимние ботинки на полке в прихожей.', 'В ванной в полу есть маленький люк — нажми E и спустись в подвал.', 'Подойди к панели управления на стене подвала, открой её ключом и нажми «Открыть» у задней двери.', 'Поднимись в ванную и выйди через заднюю дверь на кухне (в северной стене). Мама может мыть там посуду — осторожно!'] },
 ];
@@ -2778,8 +2818,9 @@ function watchEnding(id) {
 }
 document.querySelectorAll('#diff button').forEach(b => {
   if (DIFFS[b.dataset.d] === DIFF) { document.querySelectorAll('#diff button').forEach(x => x.classList.remove('on')); b.classList.add('on'); }
-  b.onclick = () => { document.querySelectorAll('#diff button').forEach(x => x.classList.remove('on')); b.classList.add('on'); DIFF = DIFFS[b.dataset.d]; sessionStorage.setItem('pdr-diff', b.dataset.d); };
+  b.onclick = () => { document.querySelectorAll('#diff button').forEach(x => x.classList.remove('on')); b.classList.add('on'); DIFF = DIFFS[b.dataset.d]; sessionStorage.setItem('pdr-diff', b.dataset.d); $('diffInfo').textContent = DIFF.info; };
 });
+$('diffInfo').textContent = DIFF.info;
 $('playBtn').onclick = startGame;
 function startGame() {
   $('menu').classList.add('hidden');
@@ -2790,16 +2831,16 @@ function startGame() {
 }
 function beginPlay() {
   $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
-  game.state = 'playing'; game.t = 0; clock.getDelta(); lockAndPlay(); updateObjectives(); if (cheat('key')) giveAll(); $('adminTag').classList.toggle('hidden', !anyCheat()); syncTouch();
+  game.state = 'playing'; game.t = 0; game.tries = DIFF.tries; game.checkAt = DIFF.every || 0; clock.getDelta(); lockAndPlay(); updateObjectives(); if (cheat('key')) giveAll(); $('adminTag').classList.toggle('hidden', !anyCheat()); syncTouch();
   setTimeout(() => toast(DIFF.practice ? 'Режим практики: родители тебя не видят. Спокойно изучай дом!' : 'Мама закрыла дверь и выключила компьютер. Пора бежать к Макару и Егору!'), 600);
   setTimeout(() => { if (game.book) toast('Ты учишь уроки 📖 Чтобы освободить руки, положи книжку на тумбочку слева', 4.5); }, 4200);
-  setTimeout(() => toast('Подсказка: R у кровати — подложить подушки, будто ты уснул'), 11000);
+  if (DIFF.checks) setTimeout(() => toast('Подсказка: R у кровати — подложить подушки, будто ты уснул'), 11000);
 }
 
 /* ============================ HUD ============================ */
 let toastT = 0;
 function toast(t, dur = 3) { if (isTouch) t = t.replace(/ ?\((C|Shift|E|G|R)\)/g, '').replace('нажми R', 'нажми 🛏️').replace('R у кровати', '🛏️ у кровати'); $('toast').innerHTML = t; $('toast').style.opacity = 1; toastT = dur; }
-const TIPS = ['Присядь (C), чтобы двигаться тихо и прятаться за мебелью.', 'В своей комнате ты в безопасности — там тебе и положено быть.', 'Мама иногда заглядывает проверить, учишь ли ты уроки.', 'Тёмные половицы в коридоре скрипят!', 'Кот в коридоре мяукает, если пройти рядом стоя.', 'Брось мячик — родители пойдут проверить шум.', 'Папа смотрит футбол в гостиной, а входная дверь — в прихожей.', 'Не наступи на Лего!', 'Компьютер можно снова воткнуть в розетку. А пароль... может, в шкафчике наверху?', 'В Терминале на компьютере есть секретные команды — напиши /help.', 'В ванной есть маленький люк в подвал. Там — панель управления умным домом.', 'С панели в подвале можно выключить папе телевизор или позвонить в дверь!', 'Шкафы, ванна и шторы — хорошие укрытия.'];
+const TIPS = ['Присядь (C), чтобы двигаться тихо и прятаться за мебелью.', 'В своей комнате ты в безопасности — там тебе и положено быть.', 'Родители заглядывают проверить, учишь ли ты уроки (кроме лёгкого режима).', 'В сложном режиме и в экстриме закрывай за собой шкафы!', 'Тёмные половицы в коридоре скрипят!', 'Кот в коридоре мяукает, если пройти рядом стоя.', 'Брось мячик — родители пойдут проверить шум.', 'Папа смотрит футбол в гостиной, а входная дверь — в прихожей.', 'Не наступи на Лего!', 'Компьютер можно снова воткнуть в розетку. А пароль... может, в шкафчике наверху?', 'В Терминале на компьютере есть секретные команды — напиши /help.', 'В ванной есть маленький люк в подвал. Там — панель управления умным домом.', 'С панели в подвале можно выключить папе телевизор или позвонить в дверь!', 'Шкафы, ванна и шторы — хорошие укрытия.'];
 let tipI = 0, tipT = 0;
 let invKey = '';
 function renderInv() {
@@ -2811,7 +2852,7 @@ function renderInv() {
 function updateObjectives() {
   if (game.chore) { $('objectives').innerHTML = choreText(); return; }
   const o = [[inv.backpack, '🎒 Возьми рюкзак (в твоей комнате)'], [inv.sneakers, '🥾 Найди зимние ботинки (у входной двери)'], [inv.keys, '🔑 Найди ключи от двери (где-то в доме)'], [frontDoorOpen > 0 || frontDoorOpening, '🚪 Открой входную дверь'], [false, '🛷 Беги к калитке — там ждут Макар и Егор']];
-  $('objectives').innerHTML = '<h3>ЗАДАНИЯ</h3>' + (game.book ? '<div class="o">📖 Положи книжку на тумбочку</div>' : '') + o.map(([d, t]) => `<div class="o ${d ? 'done' : ''}">${d ? '✅' : '⬜'} ${t}</div>`).join('') +
+  $('objectives').innerHTML = '<h3>ЗАДАНИЯ</h3>' + (DIFF.practice ? '' : `<div class="o">${'❤️'.repeat(game.tries)}${'🖤'.repeat(Math.max(0, DIFF.tries - game.tries))} Попытки: ${game.tries}</div>`) + (game.book ? '<div class="o">📖 Положи книжку на тумбочку</div>' : '') + o.map(([d, t]) => `<div class="o ${d ? 'done' : ''}">${d ? '✅' : '⬜'} ${t}</div>`).join('') +
     `<div class="o">🍬 Конфеты: ${game.candies}/${candyTotal}</div>` + (PCS.note ? `<div class="o">📝 Пароль от компа: <b>BRONISLAV2018</b></div>` : '') + (inv.panelKey ? `<div class="o">🔑 Ключ от панели (панель — в подвале)</div>` : '') + (panelState.doorOpen ? `<div class="o" style="color:#7dff8a">🚪 Задняя дверь на кухне открыта!</div>` : '') + (game.alarm > 0 ? `<div class="tip" style="color:#ff8a7a">⚠️ Родители ищут тебя! (${Math.ceil(game.alarm)})</div>` : `<div class="tip">💡 ${TIPS[tipI]}</div>`);
 }
 function buildStatus() {
@@ -2957,7 +2998,7 @@ function updateWorld(dt) {
   for (const k in HIDES) {
     const h = HIDES[k];
     if (h.openT > 0) { h.openT -= dt; if (h.doors) h.doors.forEach(d => d.pv.rotation.y = lerp(d.pv.rotation.y, d.s * (h.openT > 0 ? 1.4 : 0), .15)); }
-    else if (h.doors) h.doors.forEach(d => d.pv.rotation.y = lerp(d.pv.rotation.y, 0, .15));
+    else if (h.doors) h.doors.forEach(d => d.pv.rotation.y = lerp(d.pv.rotation.y, h.left ? d.s * 1.3 : 0, .15));
   }
   // входная дверь
   if (frontDoorOpening && frontDoorOpen < 1) { frontDoorOpen = Math.min(1, frontDoorOpen + dt * .6); frontDoor.rotation.y = frontDoorOpen * 1.55; if (frontDoorOpen >= 1) { renderer.shadowMap.needsUpdate = true; } }
@@ -2995,7 +3036,7 @@ function loop() {
     updatePlayer(dt); for (const p of parents) p.update(dt); updateBalls(dt); updateWorld(dt); pcMusicTick(dt); updateHUD(dt);
   } else if (game.state === 'caught') {
     game.endT += dt; updateWorld(dt); const p = game.caughtBy;
-    if (game.endT > 2.3 && !game.watch) { startChore(p); return; }
+    if (game.endT > 2.3 && !game.watch) { if (--game.tries > 0) nextTry(p); else startChore(p); return; }
     if (game.endT > 2.3) { if (!game.pun) startPunishment(p); punishTick(dt); if (game.pun.t > game.pun.dur && $('endScreen').classList.contains('hidden')) showEnd(false); renderer.render(scene, camera); return; }
     p.animate(dt);
     // камера смотрит на родителя
@@ -3315,7 +3356,11 @@ function setPlug(plugged) {
 setPlug(true);
 function unplugPC() { setPlug(false); PCS.plugged = false; PCS.on = false; PCS.unlocked = false; pcMusicStop(); pcScreen('off'); }
 function plugPC() { setPlug(true); PCS.plugged = true; PCS.on = true; PCS.unlocked = false; sNoise({ dur: .05, freq: 1800, gain: .2 }); macChime(); pcScreen('login'); toast('Компьютер включился! Нужен пароль 🔒'); }
-function macChime() { [262, 330, 392, 523].forEach(f => sTone({ f, dur: 1.6, type: 'sine', gain: .05, attack: .02 })); }
+function macChime() { // кнопка, вентилятор и аккорд включения; в «Экстриме» на него прибегают родители
+  sNoise({ dur: .04, freq: 2200, gain: .3 }); sNoise({ dur: 2.2, freq: 420, gain: .1 }); sTone({ f: 90, f2: 190, dur: 1.6, type: 'triangle', gain: .05, attack: .3 });
+  [[92.5, .2], [185, .17], [277.2, .13], [370, .13], [466.2, .1], [740, .05]].forEach(([f, v]) => { sTone({ f, dur: 2.6, type: 'triangle', gain: v, attack: .015, delay: .18, lp: 2400 }); sTone({ f: f * 1.004, dur: 2.4, type: 'sine', gain: v * .5, attack: .03, delay: .18 }); });
+  if (DIFF.pcOn && game.state !== 'cutscene') for (const p of parents) p.hear(5.9, 2.6, 99, 'pc');
+}
 // большая невидимая «зона» вокруг вилки — по маленькой вилке трудно попасть
 const plugHit = new THREE.Mesh(new THREE.BoxGeometry(.5, .25, .5), new THREE.MeshBasicMaterial({ visible: false })); plugHit.position.set(6.05, .12, 2.45); scene.add(plugHit);
 addInteract(plugHit, { label: () => PCS.plugged ? '' : '<b>E</b> — воткнуть вилку компьютера в розетку', act: () => { if (!PCS.plugged) plugPC(); } });
@@ -3481,9 +3526,9 @@ function pcMusicTick(dt) {
 }
 // родитель пришёл на музыку: выключает её и компьютер
 function parentStopsMusic(p) {
-  if (!PCS.music) return false;
+  const loud = PCS.music; if (!loud && !(DIFF.pcOn && PCS.on)) return false;
   pcMusicStop(); PCS.on = false; PCS.unlocked = false; pcScreen('off'); sTone({ f: 300, f2: 120, dur: .4, gain: .06 });
-  p.say(p.kind === 'mom' ? 'Бронислав! Какая ещё музыка?! Учи уроки! Компьютер выключаю!' : 'Это что за дискотека?! Всё, компьютер выключен!', 1);
+  p.say(!loud ? (p.kind === 'mom' ? 'Опять компьютер?! Я всё слышу! Выключаю! Учи уроки!' : 'Так, компьютер выключаем! Марш за уроки!') : p.kind === 'mom' ? 'Бронислав! Какая ещё музыка?! Учи уроки! Компьютер выключаю!' : 'Это что за дискотека?! Всё, компьютер выключен!', 1);
   if (game.state === 'pc') { closePC(); } toast((p.kind === 'mom' ? 'Мама' : 'Папа') + ' выключил' + (p.kind === 'mom' ? 'а' : '') + ' компьютер 😬');
   return true;
 }
@@ -4314,7 +4359,7 @@ game.state = 'menu';
 if (sessionStorage.getItem('pdr-auto')) { sessionStorage.removeItem('pdr-auto'); $('menu').classList.remove('hidden'); $('playBtn').textContent = 'ИГРАТЬ СНОВА'; }
 else $('menu').classList.remove('hidden');
 loop();
-window.__game = { bookIt, bookSpot, useIt, sitDown, mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
+window.__game = { makeNoise, plugPC, setDiff: k => { DIFF = DIFFS[k]; }, hideIn, unhide, bookIt, bookSpot, useIt, sitDown, mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
 </script>
 </body>
 </html>
