@@ -3057,7 +3057,7 @@ function loop() {
     updatePlayer(dt); for (const p of parents) p.update(dt); updateBalls(dt); updateWorld(dt); pcMusicTick(dt); updateHUD(dt);
   } else if (game.state === 'caught') {
     game.endT += dt; updateWorld(dt); const p = game.caughtBy;
-    if (game.endT > 2.3 && !game.watch) { if (--game.tries > 0) nextTry(p); else startChore(p); return; }
+    if (game.endT > 2.3 && !game.watch) { if (--game.tries > 0) startChore(p); else { game.state = 'done'; showEnd(false); } return; } // наказывают каждый раз, а в последний — сразу концовка
     if (game.endT > 2.3) { if (!game.pun) startPunishment(p); punishTick(dt); if (game.pun.t > game.pun.dur && $('endScreen').classList.contains('hidden')) showEnd(false); renderer.render(scene, camera); return; }
     p.animate(dt);
     // камера смотрит на родителя
@@ -3203,9 +3203,13 @@ function choreTick(dt) {
   }
   for (let i = C.parts.length - 1; i >= 0; i--) { const q = C.parts[i]; q.life -= dt; q.vy -= q.g * dt; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt; if (q.life <= 0) { q.par.remove(q.m); q.m.geometry.dispose(); C.parts.splice(i, 1); } }
   for (const p of parents) { p.talkT -= dt; p.speakCd -= dt; p.animate(dt); }
-  if (C.end) { C.end += dt; if (C.end > 3.6) { camera.remove(C.root); if (C.yard) scene.remove(C.yard); for (const q of C.parts) q.par.remove(q.m); document.documentElement.classList.remove('washing'); game.chore = null; game.state = 'done'; showEnd(false); } }
+  if (C.end) { C.end += dt; if (C.end > 3.6) { camera.remove(C.root); if (C.yard) scene.remove(C.yard); for (const q of C.parts) q.par.remove(q.m); document.documentElement.classList.remove('washing'); game.chore = null; afterChore(C); } }
 }
 
+function afterChore(C) { // наказание отработал — обратно в детскую, следующая попытка
+  punishProps.dishes.visible = false; frontDoor.rotation.y = frontDoorOpen * 1.55; setNight(nightOn); $('hud').classList.remove('hidden');
+  for (const q of parents) { q.task = null; q.dest = null; q.sinceCheck = 0; q.cycle = Math.max(q.cycle, 3); q.checked = true; } nextTry(C.p); // сразу проверять детскую не идут renderer.shadowMap.needsUpdate = true;
+}
 function showEnd(won) {
   if (document.pointerLockElement) { game.noPause = true; document.exitPointerLock(); }
   const s = $('endScreen'); s.classList.remove('hidden'); s.classList.toggle('lose', !won); $('hud').classList.add('hidden'); $('subtitle').style.opacity = 0; subT = 0;
@@ -3231,7 +3235,7 @@ function showEnd(won) {
     $('endTitle').textContent = 'ПОПАЛСЯ!';
     if (true) {
       const m = game.caughtBy.kind === 'mom';
-      $('endText').innerHTML = `<b style="color:#ffe27a">Концовка: «${m ? 'Мама тебя поймала' : 'Папа тебя поймал'}»</b><br>` + (m ? 'Ты перемыл целую гору посуды. И ещё неделю без компьютера!' : 'Ты почистил снег во всём дворе до самой калитки. А горка — завтра.') + `<br><span style="color:#9fd4ff">Открыто концовок: ${gotN}/${ENDINGS.length}</span>`;
+      $('endText').innerHTML = `<b style="color:#ffe27a">Концовка: «${m ? 'Мама тебя поймала' : 'Папа тебя поймал'}»</b><br>` + (game.watch ? (m ? 'Ты перемыл целую гору посуды. И ещё неделю без компьютера!' : 'Ты почистил снег во всём дворе до самой калитки. А горка — завтра.') : (m ? 'Мама поймала тебя в последний раз. Попытки кончились — никакой горки, сиди дома и учи уроки!' : 'Папа поймал тебя в последний раз. Попытки кончились — Макар и Егор катаются без тебя.')) + `<br><span style="color:#9fd4ff">Открыто концовок: ${gotN}/${ENDINGS.length}</span>`;
     } else
     $('endText').innerHTML = (game.caughtBy.kind === 'mom' ? 'Мама' : 'Папа') + ' поймал' + (game.caughtBy.kind === 'mom' ? 'а' : '') + ' тебя.<br>' + pick(['Марш учить уроки! И никакого компьютера неделю!', 'Сначала исправишь двойку — потом горка!', 'Неделя без компьютера и сладкого!', 'Завтра идём в школу вместе с папой. К Марье Ивановне.']);
   }
