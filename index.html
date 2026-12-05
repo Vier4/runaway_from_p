@@ -2792,10 +2792,10 @@ $('againBtn').onclick = () => { if (game.watch) { location.reload(); return; } s
 const ENDINGS = [
   { id: 'gate', icon: '🛷', name: 'К друзьям на горку', desc: 'Бронислав выходит через входную дверь в прихожей и бежит к Макару и Егору у калитки.',
     steps: ['Положи книжку на тумбочку у кровати (E) и открой дверь детской.', 'Возьми рюкзак у стола в детской.', 'Найди ключи — они каждый раз в новом месте: на тумбочке в спальне родителей, на кухонном столе или в вазочке в прихожей.', 'Возьми зимние ботинки на полке в прихожей у входной двери.', 'Открой входную дверь (E) и беги по дорожке в калитку.'] },
-  { id: 'mom', icon: '👩', name: 'Мама тебя поймала', desc: 'Мама ловит Бронислава. Наказание: перемыть целую гору посуды и неделю без компьютера.',
-    steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Выйди из детской и попадись маме на глаза: например, зайди на кухню, пока она моет посуду.', 'Не прячься и не убегай — пусть мама тебя догонит.', 'Если попытки ещё остались, попадись снова: наказание будет на последней.'] },
-  { id: 'dad', icon: '👨', name: 'Папа тебя поймал', desc: 'Папа ловит Бронислава. Наказание: чистить снег во всём дворе до самой калитки.',
-    steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Зайди в гостиную и пройди перед папой, пока он смотрит футбол на диване.', 'Не убегай — пусть папа тебя догонит.', 'Если попытки ещё остались, попадись снова: наказание будет на последней.'] },
+  { id: 'mom', icon: '👩', name: 'Мама тебя поймала', desc: 'Мама ловит Бронислава в последний раз — попытки кончились, и никакой горки. А пока попытки есть, за каждую поимку наказание: посуда или игрушки.',
+    steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Выйди из детской и попадись маме на глаза: например, зайди на кухню, пока она моет посуду.', 'Не прячься и не убегай — пусть мама тебя догонит.', 'Если попытки ещё остались, тебя накажут и вернут в комнату — попадись снова. Концовка будет на последней попытке.'] },
+  { id: 'dad', icon: '👨', name: 'Папа тебя поймал', desc: 'Папа ловит Бронислава в последний раз — попытки кончились, и никакой горки. А пока попытки есть, за каждую поимку наказание: снег во дворе или машина.',
+    steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Зайди в гостиную и пройди перед папой, пока он смотрит футбол на диване.', 'Не убегай — пусть папа тебя догонит.', 'Если попытки ещё остались, тебя накажут и вернут в комнату — попадись снова. Концовка будет на последней попытке.'] },
   { id: 'house', icon: '🏠', name: 'Сбежал из дома', desc: 'Бронислав открывает заднюю дверь на кухне через панель управления в подвале и убегает по сугробам.',
     steps: ['Положи книжку на тумбочку у кровати (E) и возьми рюкзак у стола в детской.', 'Найди ключ от панели управления (синяя бирка «ПУ»): на второй тумбочке в спальне родителей, на полочке над унитазом в ванной или на кухне у разделочной доски.', 'Возьми зимние ботинки на полке в прихожей.', 'В ванной в полу есть маленький люк — нажми E и спустись в подвал.', 'Подойди к панели управления на стене подвала, открой её ключом и нажми «Открыть» у задней двери.', 'Поднимись в ванную и выйди через заднюю дверь на кухне (в северной стене). Мама может мыть там посуду — осторожно!'] },
   { id: 'phone', icon: '📱', name: 'Папа разбил телефон', desc: 'Папа думает, что ему пишет сестра Оля. А Оля вдруг обзывается!',
@@ -2933,7 +2933,7 @@ function updatePlayer(dt) {
   const acc = Math.min(1, dt * 11); player.vx = lerp(player.vx, dx * spd * boost, acc); player.vz = lerp(player.vz, dz * spd * boost, acc);
   const p = { x: player.x, z: player.z }, steps = Math.max(1, Math.ceil(Math.hypot(player.vx, player.vz) * dt / .12)); // маленькими шагами, чтобы на турбо не пролететь сквозь стену
   for (let i = 0; i < steps; i++) { p.x += player.vx * dt / steps; p.z += player.vz * dt / steps; if (player.level === -1) cellarCollide(p); else { collideCircle(p, .25, player.fy); spawnCollide(p); } }
-  if (game.chore) { p.x = clamp(p.x, 2.5, 16.5); p.z = clamp(p.z, 14.6, 23.5); player.fy = 0; } // с наказания не убежишь
+  if (game.chore) { const b = game.chore.box; p.x = clamp(p.x, b[0], b[1]); p.z = clamp(p.z, b[2], b[3]); player.fy = 0; } // с наказания не убежишь
   p.x = clamp(p.x, -14, 34); p.z = Math.max(p.z, -14); flyTick(dt);
   player.x = p.x; player.z = p.z;
   player.speed = Math.hypot(player.vx, player.vz);
@@ -3131,11 +3131,18 @@ function punishTick(dt) {
 }
 /* ============================ НАКАЗАНИЕ — ОТРАБАТЫВАЕШЬ САМ ============================ */
 // мама: оттираешь посуду губкой; папа: чистишь двор лопатой
-const CH_PRAISE = { mom: ['Вот, уже блестит!', 'Три лучше!', 'Не отвлекайся, посуды ещё много!'], dad: ['Вон там ещё сугроб!', 'Давай-давай, веселее!', 'Молодец, копай дальше!'] };
+// у мамы: посуда или игрушки; у папы: снег во дворе или машина — каждый раз другое
+const CH = {
+  wash: { total: 6, title: '🍽️ Перемой посуду', start: 'Будешь перемывать всю посуду! И неделю без компьютера!', done: 'Молодец! Всё блестит! А теперь — за уроки!', praise: ['Вот, уже блестит!', 'Три лучше!', 'Не отвлекайся, посуды ещё много!'] },
+  snow: { total: 8, title: '❄️ Убери сугробы', start: 'Бери лопату! Чисти снег во дворе! До самой калитки!', done: 'Молодец! Весь двор чистый! А теперь — за уроки!', praise: ['Вон там ещё сугроб!', 'Давай-давай, веселее!', 'Молодец, копай дальше!'], verb: 'копать снег' },
+  toys: { total: 7, title: '🧸 Собери игрушки', start: 'Опять все игрушки разбросал?! Собирай! Все до одной!', done: 'Вот, другое дело! Порядок! А теперь — за уроки!', praise: ['Вон ещё под столом!', 'Быстрее, быстрее!', 'Ещё немножко осталось!'], verb: 'убрать игрушку' },
+  car: { total: 6, title: '🚗 Почисти машину', start: 'Машину всю замело! Бери щётку и чисти! Чтоб блестела!', done: 'Вот! Машина как новая! А теперь — за уроки!', praise: ['И на крыше не забудь!', 'Давай, давай, работай!', 'Почти чисто!'], verb: 'смести снег с машины' },
+};
 const chMat = (c, r = .7) => std(c, r);
 function startChore(p) {
   setNight(false); // наказание — уже утром
-  const pr = ensurePunishProps(), wash = p.kind === 'mom', C = game.chore = { kind: p.kind, p, wash, n: 0, total: wash ? 6 : 8, t: 0, end: 0, parts: [], sndT: 0, root: new THREE.Group() };
+  const opts = (p.kind === 'mom' ? ['wash', 'toys'] : ['snow', 'car']).filter(t => t !== (game.lastChore || {})[p.kind]), type = pick(opts); (game.lastChore = game.lastChore || {})[p.kind] = type; const wash = type === 'wash',
+    pr = ensurePunishProps(), C = game.chore = { kind: p.kind, p, type, wash, n: 0, total: CH[type].total, t: 0, end: 0, parts: [], sndT: 0, root: new THREE.Group(), box: [2.5, 16.5, 14.6, 23.5] };
   for (const q of parents) { Object.assign(q, { state: 'task', anim: 'idle', sit: 0, sitTarget: 0, seat: null, curSpeed: 0, headTarget: 0, headYaw: 0, susp: 0, canSee: false, activity: q === p ? 'следит, как ты работаешь' : 'отдыхает' }); }
   game.alarm = 0; game.sit = null; game.book = false; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0; player.level = 0; player.fy = player.vy = player.vx = player.vz = 0; player.crouch = false; TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
   if (wash) {
@@ -3144,23 +3151,36 @@ function startChore(p) {
     const sp = C.sponge = new THREE.Group(); B(sp, .062, .04, .014, chMat('#ffd23a', .95), 0, -.02, 0, { cast: false }); B(sp, .062, .04, .007, chMat('#3aa856', .95), 0, -.02, -.0105, { cast: false });
     for (let i = 0; i < 3; i++) Sph(sp, .011, chMat('#f1c9a0'), -.018 + i * .018, .022, .004, 1, 1.7, 1, { cast: false }); Sph(sp, .024, chMat('#f1c9a0'), 0, .05, .008, 1.3, 1, .6, { cast: false }); C.root.add(sp);
     document.documentElement.classList.add('washing'); nextPlate();
-  } else {
+  } else if (type === 'snow') {
     pr.snowPile.visible = false; frontDoor.rotation.y = 1.5; dad.x = 9.4; dad.z = 13.9; dad.yaw = 0; mom.x = 3.8; mom.z = 9.2; player.x = 9.4; player.z = 15.2; player.yaw = Math.PI; player.pitch = -.2; player.h = 1.25;
-    const sh = C.shovel = new THREE.Group(); rod(sh, 0, .25, 0, 0, -.8, 0, .014, M.woodLight); B(sh, .3, .3, .02, chMat('#d23b2f', .45), 0, -1.06, 0, { cast: false }); for (const x of [-1, 1]) B(sh, .015, .3, .05, chMat('#b02a20', .45), x * .15, -1.06, .02, { cast: false });
+    const sh = C.tool = new THREE.Group(); rod(sh, 0, .25, 0, 0, -.8, 0, .014, M.woodLight); B(sh, .3, .3, .02, chMat('#d23b2f', .45), 0, -1.06, 0, { cast: false }); for (const x of [-1, 1]) B(sh, .015, .3, .05, chMat('#b02a20', .45), x * .15, -1.06, .02, { cast: false });
     for (const y of [.12, -.3]) Sph(sh, .042, chMat('#2f6fd2', .95), 0, y, .01, 1, 1.2, 1, { cast: false }); C.load = Sph(sh, .13, snowMat, 0, -.9, .05, 1, .9, .5, { cast: false }); C.load.visible = false; C.root.add(sh); camera.add(C.root); C.swing = 0;
-    scene.add(C.yard = new THREE.Group()); const mark = new THREE.SpriteMaterial({ map: indTex('▼', '#ffd23a'), depthWrite: false });
-    for (const [x, z] of [[9.4, 16.6], [7.4, 17.4], [11.6, 17.8], [9.6, 19.2], [6.6, 20.4], [12.2, 20.6], [8.2, 22.2], [10.4, 22.9]]) {
-      const g = new THREE.Group(), q = freePoint(x, z), snow = new THREE.Group(); g.position.set(q.x, -.12, q.z); g.add(snow);
+    choreSpots(C, [[9.4, 16.6], [7.4, 17.4], [11.6, 17.8], [9.6, 19.2], [6.6, 20.4], [12.2, 20.6], [8.2, 22.2], [10.4, 22.9]].map(([x, z]) => { const q = freePoint(x, z); return [q.x, -.12, q.z]; }), 3, 1.05, .68, snow => {
       for (let i = 0; i < 6; i++) Sph(snow, rand(.22, .36), chMat('#e9f1fa', .9), i ? rand(-.36, .36) : 0, i ? .08 : .16, i ? rand(-.36, .36) : 0, 1.2, i ? .8 : 1.1, 1.2);
-      const s = new THREE.Sprite(mark); s.scale.setScalar(.28); s.position.y = 1.05; g.add(s); const hit = new THREE.Mesh(new THREE.SphereGeometry(.68, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = .25; g.add(hit);
-      C.yard.add(g); const pile = { g, snow, s, hp: 3 }; addInteract(g, { chore: true, label: () => C.end ? '' : '<b>E</b> — копать снег', act: () => dig(pile) }); (C.piles = C.piles || []).push(pile);
-    }
+    });
+  } else if (type === 'car') {
+    frontDoor.rotation.y = 1.5; dad.x = 13.0; dad.z = 21.4; dad.yaw = 0; mom.x = 3.8; mom.z = 9.2; player.x = 12.5; player.z = 19.0; player.yaw = -Math.PI / 2; player.pitch = -.18; player.h = 1.25;
+    const br = C.tool = new THREE.Group(); rod(br, 0, .25, 0, 0, -.6, 0, .012, chMat('#2f6fd2', .5)); B(br, .26, .05, .07, chMat('#222', .8), 0, -.66, 0, { cast: false }); for (let k = 0; k < 7; k++) B(br, .012, .07, .05, chMat('#e8d27a', .9), -.12 + k * .04, -.73, 0, { cast: false });
+    C.root.add(br); camera.add(C.root); C.swing = 0;
+    choreSpots(C, [[15.45, 1.44, 18.7], [15.45, 1.44, 19.5], [15.15, .74, 20.7], [15.9, .74, 20.7], [15.15, .85, 17.35], [15.85, .85, 17.35]], 2, .5, .34, snow => {
+      for (let i = 0; i < 4; i++) Sph(snow, rand(.13, .2), chMat('#eef4fb', .9), rand(-.14, .14), .04, rand(-.18, .18), 1.3, .7, 1.3);
+    });
+  } else if (type === 'toys') {
+    C.box = [.5, 6.1, .5, 4.6]; if (kidDoorTarget !== 0) closeKidDoor(); mom.x = 5.7; mom.z = 4.1; mom.yaw = -2.3; dad.x = 15.8; dad.z = 6.85; player.x = 3.2; player.z = 2.8; player.yaw = -.6; player.pitch = -.45; player.h = 1.25;
+    const cols = ['#e23b3b', '#2f6fd2', '#f2c12e', '#2fa84a', '#9b4fd8', '#ff8a2a', '#2fc6c6'];
+    choreSpots(C, [[2.2, 3.7], [3.5, 4.3], [4.6, 3.5], [2.7, 2.0], [4.4, 1.0], [5.6, 2.9], [1.6, 3.0]].map(([x, z]) => { const q = freePoint(x, z); return [q.x, 0, q.z]; }), 1, .55, .32, (toy, i) => {
+      const c = chMat(cols[i % cols.length], .5), k = i % 3;
+      if (k === 0) { B(toy, .14, .14, .14, c, 0, 0, 0); } // кубик
+      else if (k === 1) Sph(toy, .09, c, 0, .09, 0, 1, 1, 1); // мячик
+      else { B(toy, .24, .07, .12, c, 0, .03, 0); B(toy, .12, .06, .11, chMat('#bfe4ff', .2), -.02, .1, 0); for (const [x, z] of [[-.08, .06], [.08, .06], [-.08, -.06], [.08, -.06]]) Cyl(toy, .03, .03, .02, M.black, x, .03, z, 10).rotation.x = Math.PI / 2; } // машинка
+      toy.rotation.y = rand(0, 6);
+    });
   }
   game.pun = null; game.state = 'playing'; $('hud').classList.remove('hidden'); updateObjectives(); lockAndPlay(); card('НАКАЗАНИЕ'); setTimeout(() => card(''), 1300);
-  setTimeout(() => { if (game.chore !== C) return; p.talkT = 3; speak(p.kind, wash ? 'Будешь перемывать всю посуду! И неделю без компьютера!' : 'Бери лопату! Чисти снег во дворе! До самой калитки!', 1, 4); }, 900);
-  setTimeout(() => { if (game.chore === C) toast(wash ? (isTouch ? 'Води пальцем — три тарелку губкой!' : 'Двигай мышкой — три тарелку губкой!') : (isTouch ? 'Подойди к сугробу и жми ✋' : 'Подойди к сугробу и жми E или мышку'), 5); }, 1500);
+  setTimeout(() => { if (game.chore !== C) return; p.talkT = 3; speak(p.kind, CH[type].start, 1, 4); }, 900);
+  setTimeout(() => { if (game.chore === C) toast(wash ? (isTouch ? 'Води пальцем — три тарелку губкой!' : 'Двигай мышкой — три тарелку губкой!') : (isTouch ? 'Подходи к жёлтым стрелкам и жми ✋' : 'Подходи к жёлтым стрелкам и жми E или мышку'), 5); }, 1500);
 }
-function choreText() { const C = game.chore; return `<h3>НАКАЗАНИЕ</h3><div class="o">${C.wash ? '🍽️ Перемой посуду' : '❄️ Убери сугробы'}: <b>${C.n}/${C.total}</b></div>`; }
+function choreText() { const C = game.chore; return `<h3>НАКАЗАНИЕ</h3><div class="o">${CH[C.type].title}: <b>${C.n}/${C.total}</b></div>`; }
 function nextPlate() {
   const C = game.chore, pan = C.n === C.total - 1, g = C.plate = new THREE.Group(), c = pan ? '#3b3f46' : ['#fbfaf6', '#cfe8f5', '#ffe0d0', '#e3f3d8', '#f5e3f3'][C.n % 5], face = r => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), chMat(c, .25)); g.add(m); return m; };
   const rim = new THREE.Mesh(new THREE.TorusGeometry(.137, .006, 10, 48), chMat(pan ? '#23262b' : '#8fb4d8', .3)); g.add(face(.138), rim); const inner = new THREE.Mesh(new THREE.TorusGeometry(.094, .002, 8, 40), chMat(pan ? '#23262b' : '#b9c8d6', .3)); g.add(inner);
@@ -3180,15 +3200,26 @@ function scrub(dx, dy) { // dx, dy — сдвиг пальца или мышки
   if (C.sndT <= 0 && hit) { C.sndT = .11; sNoise({ dur: .09, freq: rand(1800, 2800), type: 'bandpass', gain: .07, q: 1.2 }); }
   if (C.dirt.every(d => d.hp <= 0)) { C.out = true; C.outT = 0; sfx.pick(); choreStep(); }
 }
+function choreSpots(C, pts, hp, my, hr, build) { // жёлтые стрелки над тем, что надо убрать
+  scene.add(C.yard = new THREE.Group()); const mark = new THREE.SpriteMaterial({ map: indTex('▼', '#ffd23a'), depthWrite: false }); C.piles = []; C.hp = hp;
+  pts.forEach(([x, y, z], i) => {
+    const g = new THREE.Group(), snow = new THREE.Group(); g.position.set(x, y, z); g.add(snow); build(snow, i);
+    const sp = new THREE.Sprite(mark); sp.scale.setScalar(.28); sp.position.y = my; g.add(sp); const hit = new THREE.Mesh(new THREE.SphereGeometry(hr, 10, 8), new THREE.MeshBasicMaterial({ visible: false })); hit.position.y = hr * .4; g.add(hit);
+    C.yard.add(g); const pile = { g, snow, s: sp, my, hp }; addInteract(g, { chore: true, label: () => C.end ? '' : '<b>E</b> — ' + CH[C.type].verb, act: () => dig(pile) }); C.piles.push(pile);
+  });
+}
 function dig(pile) {
-  const C = game.chore; if (!C || C.end || C.swing > 0 || pile.hp <= 0) return; C.swing = .55; pile.hp--; C.load.visible = true; sNoise({ dur: .25, freq: 900, gain: .22 });
-  const w = new THREE.Vector3(); for (let i = 0; i < 9; i++) { const m = Sph(scene, rand(.04, .09), snowMat, pile.g.position.x + rand(-.2, .2), .25, pile.g.position.z + rand(-.2, .2), 1, 1, 1, { cast: false, seg: 8, seg2: 6 }); w.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw)); C.parts.push({ m, vx: w.x * rand(1.6, 2.8) + rand(-.4, .4), vy: rand(2, 3.2), vz: w.z * rand(1.6, 2.8) + rand(-.4, .4), g: 7, life: 1, par: scene }); }
-  pile.snow.scale.setScalar([.01, .55, .8][pile.hp]); if (pile.hp === 0) { pile.g.visible = false; pile.g.userData.it.active = false; sfx.pick(); choreStep(); }
+  const C = game.chore; if (!C || C.end || C.swing > 0 || pile.hp <= 0) return; C.swing = C.type === 'toys' ? .3 : .55; pile.hp--;
+  if (C.type !== 'toys') {
+    if (C.load) C.load.visible = true; sNoise({ dur: .25, freq: C.type === 'car' ? 2200 : 900, gain: .22 }); const w = new THREE.Vector3(), o = pile.g.position;
+    for (let i = 0; i < 9; i++) { const m = Sph(scene, rand(.04, .09), snowMat, o.x + rand(-.2, .2), o.y + .3, o.z + rand(-.2, .2), 1, 1, 1, { cast: false, seg: 8, seg2: 6 }); w.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw)); C.parts.push({ m, vx: w.x * rand(1.6, 2.8) + rand(-.4, .4), vy: rand(2, 3.2), vz: w.z * rand(1.6, 2.8) + rand(-.4, .4), g: 7, life: 1, par: scene }); }
+  }
+  pile.snow.scale.setScalar(Math.max(.01, pile.hp / C.hp * .85)); if (pile.hp === 0) { pile.g.visible = false; pile.g.userData.it.active = false; sfx.pick(); choreStep(); }
 }
 function choreStep() {
   const C = game.chore; C.n++; updateObjectives();
-  if (C.n >= C.total) { C.end = .01; sfx.win(); C.p.talkT = 3; speak(C.kind, C.wash ? 'Молодец! Всё блестит! А теперь — за уроки!' : 'Молодец! Весь двор чистый! А теперь — за уроки!', 1, 4); }
-  else if (C.n % 2 === 0) { C.p.talkT = 2; speak(C.kind, CH_PRAISE[C.kind][(C.n / 2 - 1) % 3], 1, 2.6); }
+  if (C.n >= C.total) { C.end = .01; sfx.win(); C.p.talkT = 3; speak(C.kind, CH[C.type].done, 1, 4); }
+  else if (C.n % 2 === 0) { C.p.talkT = 2; speak(C.kind, CH[C.type].praise[(C.n / 2 - 1) % 3], 1, 2.6); }
 }
 function choreTick(dt) {
   const C = game.chore; C.t += dt; C.sndT -= dt;
@@ -3197,9 +3228,10 @@ function choreTick(dt) {
     if (C.out) { C.outT += dt * 2.2; C.plate.position.x = C.outT * C.outT * .9; C.plate.rotation.z = -C.outT * .8; if (C.outT > 1 && !C.end) { C.root.remove(C.plate); nextPlate(); } } else C.plate.position.x = -.9 * (1 - e);
     C.sponge.position.set(C.sx, C.sy, .022); C.sponge.rotation.z = Math.sin(C.t * 3) * .05 - C.sx * 2;
   } else {
-    updatePlayer(dt); C.swing = Math.max(0, C.swing - dt); const k = C.swing > 0 ? Math.sin((1 - C.swing / .55) * Math.PI) : 0; if (C.swing <= .2) C.load.visible = false;
-    C.shovel.position.set(.24 + k * .2, -.24 + k * .12, -.36 - k * .12); C.shovel.rotation.set(1.3 + k * .3, 0, -.12 - k * .5, 'YXZ');
-    for (const p of C.piles) p.s.position.y = 1.05 + Math.sin(C.t * 4) * .06; dad.turnTo(Math.atan2(player.x - dad.x, player.z - dad.z), dt, 3);
+    updatePlayer(dt); C.swing = Math.max(0, C.swing - dt); const k = C.swing > 0 ? Math.sin((1 - C.swing / .55) * Math.PI) : 0; if (C.load && C.swing <= .2) C.load.visible = false;
+    if (C.type === 'snow') { C.tool.position.set(.24 + k * .2, -.24 + k * .12, -.36 - k * .12); C.tool.rotation.set(1.3 + k * .3, 0, -.12 - k * .5, 'YXZ'); }
+    else if (C.tool) { C.tool.position.set(.26 - k * .3, -.22 + k * .05, -.42); C.tool.rotation.set(1.15, 0, -.15 + k * .9, 'YXZ'); } // щётка метёт вбок
+    for (const p of C.piles) p.s.position.y = p.my + Math.sin(C.t * 4) * .06; C.p.turnTo(Math.atan2(player.x - C.p.x, player.z - C.p.z), dt, 3);
   }
   for (let i = C.parts.length - 1; i >= 0; i--) { const q = C.parts[i]; q.life -= dt; q.vy -= q.g * dt; q.m.position.x += q.vx * dt; q.m.position.y += q.vy * dt; q.m.position.z += q.vz * dt; if (q.life <= 0) { q.par.remove(q.m); q.m.geometry.dispose(); C.parts.splice(i, 1); } }
   for (const p of parents) { p.talkT -= dt; p.speakCd -= dt; p.animate(dt); }
@@ -4087,8 +4119,7 @@ let caller = ['Марья', 'Ивановна'];
 function callUI(g, w, h, mode, big) {
   const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#6a5a8a'); gr.addColorStop(.5, '#2e3d62'); gr.addColorStop(1, '#141c2c'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 7; i++) { g.fillStyle = `rgba(255,255,255,${.03 + i * .008})`; g.beginPath(); g.arc((i * 137) % w, (i * 251) % h, 70 + i * 18, 0, 7); g.fill(); }
-  g.fillStyle = '#000'; if (!big) { g.beginPath(); g.roundRect ? g.roundRect(22, 40, 26, 92, 13) : g.rect(22, 40, 26, 92); g.fill(); } // «островок» — вертикально сбоку
-  g.fillStyle = '#fff'; g.font = '600 18px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText(hhmm().replace('07', '05'), big ? 36 : 64, 38); g.textAlign = 'right'; g.fillText('▮▮▮  ◔', w - 28, 38);
+    g.fillStyle = '#fff'; g.font = '600 18px -apple-system, Helvetica, Arial'; g.textAlign = 'left'; g.fillText(hhmm().replace('07', '05'), 36, 38); g.textAlign = 'right'; g.fillText('▮▮▮  ◔', w - 28, 38);
   g.textAlign = 'center'; const cx = w / 2;
   if (big) { // внутренний экран: фото контакта слева, кнопки справа
     g.fillStyle = '#e8b07a'; g.beginPath(); g.arc(w * .3, h * .42, 92, 0, 7); g.fill(); g.fillStyle = '#5a3a2a'; g.beginPath(); g.arc(w * .3, h * .38, 92, Math.PI, 0); g.fill();
@@ -4139,19 +4170,19 @@ const momPhone = new THREE.Group(), duoCore = new THREE.Group(), duoB = new THRE
   const cover = new THREE.Mesh(mapUV(new THREE.ShapeGeometry(rr4(.003, y0 + .003, .003 + cw, y0 + .003 + ch, Rh, Ro - .003), 12), .003, .003 + cw, y0 + .003, y0 + .003 + ch, 0, 1), new THREE.MeshBasicMaterial({ map: coverTex, toneMapped: false }));
   cover.rotation.y = Math.PI; cover.position.z = -t - .0003; duoB.add(cover);
   const cgl = new THREE.Mesh(new THREE.ShapeGeometry(rr4(.0012, y0 + .0012, W - .0012, y1 - .0012, Rh, Ro - .001), 12), glassM); cgl.rotation.y = Math.PI; cgl.position.z = -t - .0001; duoB.add(cgl);
-  const cam = new THREE.Mesh(new THREE.CircleGeometry(.0022, 16), M.black); cam.rotation.y = Math.PI; cam.position.set(-W + .007, y1 - .02, -t - .0005); duoB.add(cam); // фронтальная камера 12 Мп
-  // сзади (половинка A): блок двух камер в верхнем углу у внешнего края, вспышка и микрофон
-  const bx = W - .0175, by = y1 - .022;
-  const bump = new THREE.Mesh(new THREE.ExtrudeGeometry(rr4(-.0125, -.0175, .0125, .0175, .0095, .0095), { depth: .0009, bevelEnabled: true, bevelThickness: .0004, bevelSize: .0004, bevelSegments: 3, curveSegments: 14 }), backM);
+  const cam = new THREE.Mesh(new THREE.CircleGeometry(.0019, 16), M.black); cam.rotation.y = Math.PI; cam.position.set(-W + .0085, y1 - .0085, -t - .0005); duoB.add(cam); // одна фронтальная камера-точка в углу, без «островка»
+  // сзади (половинка A): две камеры рядом в вытянутом блоке в верхнем углу у внешнего края, вспышка и микрофон рядом
+  const bx = W - .0215, by = y1 - .0155;
+  const bump = new THREE.Mesh(new THREE.ExtrudeGeometry(rr4(-.0175, -.0105, .0175, .0105, .0095, .0095), { depth: .0009, bevelEnabled: true, bevelThickness: .0004, bevelSize: .0004, bevelSegments: 3, curveSegments: 14 }), backM);
   bump.rotation.y = Math.PI; bump.position.set(bx, by, -t); duoCore.add(bump);
-  for (const dy of [.0085, -.0085]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(.0068, .0012, 12, 32), ti); ring.position.set(bx, by + dy, -t - .0019); duoCore.add(ring);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.0068, .0068, .0018, 32), ti); barrel.rotation.x = Math.PI / 2; barrel.position.set(bx, by + dy, -t - .0012); duoCore.add(barrel);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(.0056, 32), lensM); lens.rotation.y = Math.PI; lens.position.set(bx, by + dy, -t - .0023); duoCore.add(lens);
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(.0021, 20), new THREE.MeshBasicMaterial({ color: 0x1a2a55 })); pupil.rotation.y = Math.PI; pupil.position.set(bx, by + dy, -t - .0024); duoCore.add(pupil);
+  for (const dx of [.0085, -.0085]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(.0068, .0012, 12, 32), ti); ring.position.set(bx + dx, by, -t - .0019); duoCore.add(ring);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(.0068, .0068, .0018, 32), ti); barrel.rotation.x = Math.PI / 2; barrel.position.set(bx + dx, by, -t - .0012); duoCore.add(barrel);
+    const lens = new THREE.Mesh(new THREE.CircleGeometry(.0056, 32), lensM); lens.rotation.y = Math.PI; lens.position.set(bx + dx, by, -t - .0023); duoCore.add(lens);
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(.0021, 20), new THREE.MeshBasicMaterial({ color: 0x1a2a55 })); pupil.rotation.y = Math.PI; pupil.position.set(bx + dx, by, -t - .0024); duoCore.add(pupil);
   }
-  const flash = new THREE.Mesh(new THREE.CircleGeometry(.0024, 20), new THREE.MeshStandardMaterial({ color: 0xfff4d8, roughness: .2, emissive: 0x332a10 })); flash.rotation.y = Math.PI; flash.position.set(bx - .019, by + .0085, -t - .0003); duoCore.add(flash);
-  const mic = new THREE.Mesh(new THREE.CircleGeometry(.0007, 10), M.black); mic.rotation.y = Math.PI; mic.position.set(bx - .019, by - .002, -t - .0003); duoCore.add(mic);
+  const flash = new THREE.Mesh(new THREE.CircleGeometry(.0024, 20), new THREE.MeshStandardMaterial({ color: 0xfff4d8, roughness: .2, emissive: 0x332a10 })); flash.rotation.y = Math.PI; flash.position.set(bx - .0235, by + .0035, -t - .0003); duoCore.add(flash);
+  const mic = new THREE.Mesh(new THREE.CircleGeometry(.0007, 10), M.black); mic.rotation.y = Math.PI; mic.position.set(bx - .0235, by - .004, -t - .0003); duoCore.add(mic);
   // петля с титановой крышкой (по оси Y)
   const hinge = new THREE.Mesh(new THREE.CapsuleGeometry(.0035, Hh - .012, 6, 16), ti); hinge.position.set(0, 0, -.0025); hinge.scale.set(1, 1, .9); duoCore.add(hinge);
   // кнопки: боковая с Touch ID (на внешнем крае), громкость — на верхнем торце
@@ -4628,7 +4659,7 @@ game.state = 'menu';
 if (sessionStorage.getItem('pdr-auto')) { sessionStorage.removeItem('pdr-auto'); $('menu').classList.remove('hidden'); $('playBtn').textContent = 'ИГРАТЬ СНОВА'; }
 else $('menu').classList.remove('hidden');
 loop();
-window.__game = { smsSend, startSmash, watchEnding, dadPhone, startCall, macApp, openPC, setNight, toggleFlash, hemi, moon, flash, nightLamps, makeNoise, plugPC, setDiff: k => { DIFF = DIFFS[k]; }, hideIn, unhide, bookIt, bookSpot, useIt, sitDown, mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
+window.__game = { startChore, momPhone, setFold, smsSend, startSmash, watchEnding, dadPhone, startCall, macApp, openPC, setNight, toggleFlash, hemi, moon, flash, nightLamps, makeNoise, plugPC, setDiff: k => { DIFF = DIFFS[k]; }, hideIn, unhide, bookIt, bookSpot, useIt, sitDown, mom, dad, caught, scrub, dig, startChore, synth, BAKED, TUNE, CHEATS, TC, renderer, updatePlayer, spawnObject, SPAWNABLE, spawned, updateWorld, panelState, PCS, loop, interactables, game, player, parents, HIDES, colliders, inv, CUT, A, cutStep, pcVideo, scene, camera, SETS };
 </script>
 </body>
 </html>
