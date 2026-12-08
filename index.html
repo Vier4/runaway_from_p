@@ -71,6 +71,12 @@ canvas{display:block}
 #hideOverlay.wardrobe{background:repeating-linear-gradient(0deg,rgba(25,14,5,.97) 0 34px,rgba(25,14,5,.0) 34px 52px),radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,.9) 80%)}
 #hideOverlay.curtain{background:repeating-linear-gradient(90deg,rgba(60,90,120,.55) 0 30px,rgba(30,50,80,.75) 30px 60px),radial-gradient(ellipse at center,transparent 25%,rgba(0,0,0,.85) 80%)}
 #hideOverlay.bed{background:linear-gradient(0deg,rgba(40,70,150,.98) 0,rgba(40,70,150,.95) 18%,transparent 34%),radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.85) 90%)}
+.maps{display:flex;gap:10px;justify-content:center;margin:10px 0 4px;flex-wrap:wrap}
+.map{width:150px;padding:8px 6px;border-radius:12px;border:2px solid #7fb8ff;background:rgba(20,40,90,.6);color:#cfe6ff;font-size:15px;cursor:pointer;line-height:1.25}
+.map b{display:block;font-size:30px}.map small{opacity:.8;font-size:12px}
+.map.on{background:#7fb8ff;color:#051230;font-weight:bold}.map.lock{filter:grayscale(.6);opacity:.75}
+#mapMsg{margin:6px auto;max-width:460px;padding:10px 16px;border-radius:12px;background:#ffe27a;color:#3a2200;font-weight:bold;font-size:17px;box-shadow:0 4px 0 #a05e00}
+.touch .map{width:110px;font-size:13px;padding:5px}.touch .map b{font-size:22px}
 #danger{position:fixed;inset:0;pointer-events:none;z-index:8;background:radial-gradient(ellipse at center,transparent 45%,rgba(200,0,0,.85) 100%);opacity:0}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:25;background:#000;opacity:0;transition:opacity .6s}
 #pause{background:rgba(3,6,18,.82)}
@@ -280,6 +286,12 @@ html{overscroll-behavior:none}canvas{touch-action:none}
     <button id="nightBtn" aria-pressed="false">🌙 Ночь</button>
   </div>
   <div id="diffInfo"></div>
+  <div class="maps" id="maps">
+    <button class="map on" data-map="home"><b>🏠</b>Дом<br><small>Зимние каникулы</small></button>
+    <button class="map" data-map="apt"><b>🏢</b>Квартира родителей<br><small>ЖК, 9 этаж, лифт</small></button>
+    <button class="map lock" data-map="map3"><b>🗺️</b>Карта 3<br><small>🔒 скоро</small></button>
+  </div>
+  <div id="mapMsg" class="hidden"></div>
   <div><button class="btn" id="playBtn">ИГРАТЬ</button><button class="btn" id="endingsBtn" style="background:linear-gradient(#cfe6ff,#7fb8ff);box-shadow:0 5px 0 #2a5a9a">🏆 КОНЦОВКИ</button><button class="btn blue hidden" id="adminBtn"><svg class="ap-ico" aria-hidden="true"><use href="#adminLogo"/></svg>АДМИН-ПАНЕЛЬ</button></div>
   <div class="controls">
     <b>W A S D</b><span>ходить</span>
@@ -455,25 +467,34 @@ function TX(c, rep = 1, rep2) {
   t.repeat.set(rep, rep2 ?? rep); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANI; return t;
 }
 function texPlanks(base, planks = 8, size = 512) {
-  const [c, g] = cnv(size); const pw = size / planks;
+  const [c, g] = cnv(size); const pw = size / planks, k = size / 512;
   for (let i = 0; i < planks; i++) {
-    let y = -rand(0, 200);
+    let y = -rand(0, 200 * k);
     while (y < size) {
-      const len = rand(150, 330);
-      g.fillStyle = shade(base, rand(-.16, .12)); g.fillRect(i * pw, y, pw, len);
-      for (let k = 0; k < 9; k++) {
-        g.strokeStyle = `rgba(50,25,8,${rand(.04, .16)})`; g.lineWidth = rand(.6, 1.8); g.beginPath();
-        const gx = i * pw + rand(3, pw - 3), ph = rand(0, 6); g.moveTo(gx, y);
-        for (let yy = y; yy <= y + len; yy += 8) g.lineTo(gx + Math.sin(yy * .025 + ph) * rand(1, 2.5), yy);
+      const len = rand(150, 330) * k, x0 = i * pw, col = shade(base, rand(-.18, .12));
+      g.fillStyle = col; g.fillRect(x0, y, pw, len);
+      const gr = g.createLinearGradient(0, y, 0, y + len); // тон меняется вдоль доски
+      gr.addColorStop(0, `rgba(255,230,200,${rand(0, .08)})`); gr.addColorStop(rand(.3, .7), `rgba(60,30,10,${rand(0, .1)})`); gr.addColorStop(1, `rgba(255,230,200,${rand(0, .08)})`);
+      g.fillStyle = gr; g.fillRect(x0, y, pw, len);
+      g.save(); g.beginPath(); g.rect(x0, y, pw, len); g.clip();
+      for (let n = 0; n < 26; n++) { // волокна
+        g.strokeStyle = `rgba(${Math.random() < .25 ? '255,225,190' : '45,22,6'},${rand(.03, .13)})`; g.lineWidth = rand(.4, 1.6) * k; g.beginPath();
+        const gx = x0 + rand(0, pw), ph = rand(0, 6), am = rand(.5, 2.5) * k; g.moveTo(gx, y);
+        for (let yy = y; yy <= y + len; yy += 6 * k) g.lineTo(gx + Math.sin(yy * .02 / k + ph) * am + Math.sin(yy * .07 / k) * am * .3, yy);
         g.stroke();
       }
-      if (Math.random() < .3) { g.fillStyle = 'rgba(60,30,10,.25)'; g.beginPath(); g.ellipse(i * pw + pw / 2 + rand(-8, 8), y + len / 2, rand(3, 6), rand(6, 12), 0, 0, 7); g.fill(); }
-      g.fillStyle = 'rgba(25,12,3,.65)'; g.fillRect(i * pw, y, pw, 2);
+      if (Math.random() < .6) { // «арки» годовых колец
+        const cx = x0 + pw / 2 + rand(-pw * .2, pw * .2), cy = y + rand(.2, .8) * len;
+        for (let r = 1; r < 8; r++) { g.strokeStyle = `rgba(50,24,8,${rand(.05, .14)})`; g.lineWidth = rand(.8, 1.8) * k; g.beginPath(); g.ellipse(cx, cy, r * pw * .07, r * rand(12, 20) * k, 0, 0, 7); g.stroke(); }
+      }
+      if (Math.random() < .25) { const kx = x0 + pw / 2 + rand(-pw * .3, pw * .3), ky = y + len * rand(.2, .8); const kg = g.createRadialGradient(kx, ky, 0, kx, ky, 9 * k); kg.addColorStop(0, 'rgba(40,18,5,.75)'); kg.addColorStop(.5, 'rgba(70,35,12,.35)'); kg.addColorStop(1, 'rgba(70,35,12,0)'); g.fillStyle = kg; g.beginPath(); g.ellipse(kx, ky, 6 * k, 11 * k, 0, 0, 7); g.fill(); }
+      g.restore();
+      g.fillStyle = 'rgba(20,10,2,.7)'; g.fillRect(x0, y, pw, 2 * k); g.fillStyle = 'rgba(255,235,210,.12)'; g.fillRect(x0, y + 2 * k, pw, 1.5 * k);
       y += len;
     }
-    g.fillStyle = 'rgba(25,12,3,.65)'; g.fillRect(i * pw, 0, 2, size);
+    g.fillStyle = 'rgba(20,10,2,.7)'; g.fillRect(i * pw, 0, 2 * k, size); g.fillStyle = 'rgba(255,235,210,.1)'; g.fillRect(i * pw + 2 * k, 0, 1.5 * k, size);
   }
-  grain(g, size, size, 2500, .04);
+  grain(g, size, size, 2500 * k * k, .035);
   return c;
 }
 function texTiles(c1, c2, n = 4, grout = '#d8d8d8', gw = 4, size = 256) {
@@ -610,6 +631,15 @@ function texBlanketStars() {
   g.strokeStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < S; i += 4) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, S); g.stroke(); }
   return c;
 }
+// ткань штор: видно переплетение нитей и утолщения
+function texCurtain(a, b) {
+  const S = 512; const [c, g] = cnv(S); g.fillStyle = a; g.fillRect(0, 0, S, S);
+  if (b) for (let x = 0; x < S; x += 64) { g.fillStyle = b; g.fillRect(x + 40, 0, 16, S); g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(x + 38, 0, 2, S); g.fillRect(x + 56, 0, 2, S); }
+  for (let i = 0; i < S; i += 2) { g.fillStyle = `rgba(0,0,0,${rand(.02, .07)})`; g.fillRect(i, 0, 1, S); g.fillStyle = `rgba(255,255,255,${rand(.01, .05)})`; g.fillRect(0, i, S, 1); }
+  for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${rand(.04, .1)})`; const v = Math.random() < .5; g.fillRect(rand(0, S), rand(0, S), v ? 1.5 : rand(6, 22), v ? rand(6, 22) : 1.5); }
+  grain(g, S, S, 4000, .04); return c;
+}
+function curtMat(canvas, tile) { const t = TX(canvas, 1 / tile); return new THREE.MeshPhysicalMaterial({ map: t, side: THREE.DoubleSide, roughness: .9, sheen: 1, sheenRoughness: .5, sheenColor: new THREE.Color(.35, .35, .35), emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .07 }); }
 function texStripesFabric(a, b) {
   const S = 128; const [c, g] = cnv(S); g.fillStyle = a; g.fillRect(0, 0, S, S);
   g.fillStyle = b; for (let x = 0; x < S; x += 32) g.fillRect(x, 0, 12, S); grain(g, S, S, 1500, .06); return c;
@@ -683,6 +713,8 @@ function canvasPainting(kind) {
 /* ============================ MATERIALS ============================ */
 function std(color, rough = .8, extra = {}) { return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, ...extra }); }
 function texMat(canvas, tileMeters, opts = {}) { return new THREE.MeshStandardMaterial({ map: TX(canvas, 1 / tileMeters), roughness: .8, ...opts }); }
+// пол с лаком: блики, щели между досками рельефные
+function floorMat(canvas, tileMeters, rough = .5) { const t = TX(canvas, 1 / tileMeters); return new THREE.MeshPhysicalMaterial({ map: t, bumpMap: t, bumpScale: .9, roughness: rough + .12, clearcoat: .55, clearcoatRoughness: .16 }); }
 
 const M = {
   white: std('#f1efe8', .6), trim: std('#f8f6f0', .45), ceiling: std('#f4f1ea', .95),
@@ -996,7 +1028,10 @@ const ROOMS = {
   hall:    { name: 'Коридор', x1: 6.5, x2: 11.5, z1: 4, z2: 8.5, light: .72 },
   entry:   { name: 'Прихожая', x1: 6.5, x2: 11.5, z1: 8.5, z2: 13, light: .8 },
 };
+const AOX = 200, AOZ = 100; // карта «Квартира родителей» стоит далеко от дома
+const APT_ROOMS = [['kitchen', 0, 4, 0, 4.6], ['living', 4, 8.4, 0, 4.6], ['parents', 8.4, 12.6, 0, 4.6], ['hall', 3, 9.4, 4.6, 6.2], ['entry', 0, 3, 4.6, 9], ['bath', 3, 6.4, 6.2, 9], ['hall', 6.4, 9.4, 6.2, 9], ['kid', 9.4, 12.6, 4.6, 9], ['entry', 3.8, 11.2, 9, 13.4], ['entry', 3.8, 11.2, 23.8, 33.4]];
 function roomAt(x, z) {
+  if (x > 150) { for (const [k, x1, x2, z1, z2] of APT_ROOMS) if (x >= AOX + x1 && x <= AOX + x2 && z >= AOZ + z1 && z <= AOZ + z2) return k; return 'outside'; }
   for (const k in ROOMS) { const r = ROOMS[k]; if (x >= r.x1 && x <= r.x2 && z >= r.z1 && z <= r.z2) return k; }
   return 'outside';
 }
@@ -1011,12 +1046,12 @@ const WP = {
   outside: texMat(texSiding('#4f7fc4'), 1.2),
 };
 const FLOOR = {
-  kid: texMat(texPlanks('#c99d6b'), 1.1, { roughness: .5 }),
-  bath: texMat(texTiles('#ffffff', '#9ec5d6', 4, '#cfd8dc', 3), .8, { roughness: .2 }),
-  parents: texMat(texPlanks('#8b5a36'), 1.1, { roughness: .5 }),
-  hall: texMat(texPlanks('#77492a'), 1.1, { roughness: .45 }),
-  kitchen: texMat(texTiles('#ece6d8', '#3c3c40', 2, '#999', 2), .6, { roughness: .3 }),
-  living: texMat(texPlanks('#a86f3e', 10), 1.0, { roughness: .45 }),
+  kid: floorMat(texPlanks('#c99d6b', 8, 1024), 1.1, .5),
+  bath: floorMat(texTiles('#ffffff', '#9ec5d6', 4, '#cfd8dc', 3), .8, .2),
+  parents: floorMat(texPlanks('#8b5a36', 8, 1024), 1.1, .5),
+  hall: floorMat(texPlanks('#77492a', 8, 1024), 1.1, .45),
+  kitchen: floorMat(texTiles('#ece6d8', '#3c3c40', 2, '#999', 2), .6, .3),
+  living: floorMat(texPlanks('#a86f3e', 10, 1024), 1.0, .45),
 };
 const baseboardMat = M.trim;
 
@@ -1098,8 +1133,12 @@ function makeDoorFrame(dir, c, o) {
   }
 }
 function wavyCurtain(w, h, mat, waves = 5, amp = .05) {
-  const geo = new THREE.PlaneGeometry(w, h, 24, 2); const p = geo.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) / w * Math.PI * 2 * waves) * amp);
+  const geo = new THREE.PlaneGeometry(w, h, 72, 14); const p = geo.attributes.position, ph = rand(0, 6);
+  for (let i = 0; i < p.count; i++) { // складки: у карниза мелкие и частые, к низу — мягкие и неровные
+    const x = p.getX(i), y = p.getY(i), t = y / h + .5, k = x / w * Math.PI * 2 * waves;
+    p.setZ(i, Math.sin(k) * amp * (1 + .3 * Math.sin(x * 9 + ph)) + Math.sin(k * 2 + ph) * amp * .35 * t + Math.sin(k * .5 + y * 1.7 + ph) * amp * .35 * (1 - t));
+    p.setX(i, x * (1 + (1 - t) * .05));
+  }
   geo.computeVertexNormals(); const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true; return m;
 }
 function makeWindow(dir, c, o) {
@@ -1239,10 +1278,10 @@ const glowStarMat = new THREE.MeshBasicMaterial({ color: 0xc8ff9a, transparent: 
 function starShape(r) { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * .45 : r; const x = Math.cos(a) * rr, y = Math.sin(a) * rr; i ? s.lineTo(x, y) : s.moveTo(x, y); } return s; }
 
 /* ============================ СТЕНЫ ДОМА ============================ */
-const cPink = texMat(texStripesFabric('#f6d6e6', '#ffffff'), .4, { side: THREE.DoubleSide });
-const cBeige = texMat(texFabric('#d9c39a'), .3, { side: THREE.DoubleSide });
-const cGreen = texMat(texStripesFabric('#6d8f6a', '#5d7d5a'), .4, { side: THREE.DoubleSide });
-const cBlue = texMat(texFabric('#3c5a8c', 'rgba(255,255,255,.05)'), .3, { side: THREE.DoubleSide });
+const cPink = curtMat(texCurtain('#f6d6e6', '#ffffff'), .6);
+const cBeige = curtMat(texCurtain('#d9c39a'), .5);
+const cGreen = curtMat(texCurtain('#6d8f6a', '#5d7d5a'), .6);
+const cBlue = curtMat(texCurtain('#3c5a8c'), .5);
 const livingCurtainRef = {};
 // Новая планировка (вид сверху, север — вверху). Дом 20 × 13 м.
 //  ┌ Детская ─┬ Ванная (люк в подвал) ┬ Кухня-столовая ┐   z 0..5 (ванная 0..4)
@@ -1784,6 +1823,27 @@ const GATE_X = 9.4;
   const porchLamp = new THREE.Group(); B(porchLamp, .14, .22, .14, M.black, 0, 0, 0); B(porchLamp, .1, .16, .1, M.emissiveWarm, 0, .03, 0, { cast: false }); porchLamp.position.set(10.35, 1.9, 13.15); scene.add(porchLamp);
   B(scene, .9, .015, .55, texMat(texFabric('#4a3a2a'), .2), GATE_X, 0, 13.5, { cast: false });
   for (let z = 14.8; z < 24; z += .62) B(scene, rand(.7, .9), .03, rand(.45, .55), std(shade('#8a8a86', rand(-.1, .1)), .9), GATE_X + rand(-.1, .1), -.12, z, { ry: rand(-.1, .1), cast: false });
+  { // трава: пучки сухой и зелёной травы торчат из снега и качаются от ветра
+    const pos = [], col = [], cA = new THREE.Color(), cB = new THREE.Color();
+    for (let b = 0; b < 9; b++) { // один пучок из 9 травинок
+      const a = b / 9 * Math.PI * 2 + rand(-.3, .3), r = rand(0, .05), x = Math.cos(a) * r, z = Math.sin(a) * r, h = rand(.16, .34), w = rand(.008, .014), lx = Math.cos(a) * rand(.03, .09), lz = Math.sin(a) * rand(.03, .09), px = -Math.sin(a) * w, pz = Math.cos(a) * w;
+      pos.push(x - px, 0, z - pz, x + px, 0, z + pz, x + lx, h, z + lz);
+      cA.setHSL(rand(.17, .3), rand(.35, .6), rand(.16, .24)); cB.setHSL(rand(.12, .2), rand(.35, .55), rand(.45, .6)); col.push(cA.r, cA.g, cA.b, cA.r, cA.g, cA.b, cB.r, cB.g, cB.b);
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.computeVertexNormals();
+    const gm = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: .85 }), wind = { value: 0 };
+    gm.onBeforeCompile = sh => { sh.uniforms.uWind = wind; sh.vertexShader = 'uniform float uWind;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vec4 wp = instanceMatrix * vec4(0.,0.,0.,1.); float sw = sin(uWind * 1.7 + wp.x * .8 + wp.z * .6) * .5 + sin(uWind * 3.1 + wp.x * 2.3) * .2; transformed.x += sw * position.y * .35; transformed.z += sw * position.y * .15;`); };
+    const spots = [];
+    for (let k = 0; k < 46; k++) { // проталины
+      const cx = rand(-7.5, 27.5), cz = k < 30 ? rand(13.8, 23.6) : rand(-7.5, 13.5);
+      if (cz < 13.6 && cx > -.6 && cx < 20.6) continue; if (Math.abs(cx - GATE_X) < 1.1) continue; if (cx > 13.8 && cx < 17.3 && cz > 16.3 && cz < 21.8) continue;
+      const n = rand(14, 32) | 0; for (let i = 0; i < n; i++) { const a = rand(0, 7), r = Math.sqrt(Math.random()) * rand(.5, 1.2); spots.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]); }
+    }
+    const im = new THREE.InstancedMesh(geo, gm, spots.length), mm = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    spots.forEach(([x, z], i) => { q.setFromAxisAngle(up, rand(0, 7)); sc.setScalar(rand(.6, 1.3)); p.set(x, -.13, z); mm.compose(p, q, sc); im.setMatrixAt(i, mm); });
+    im.receiveShadow = true; im.frustumCulled = false; im.onBeforeRender = () => { wind.value = performance.now() / 1000; }; scene.add(im);
+  }
   // забор с калиткой
   const picket = new THREE.BoxGeometry(.09, 1.1, .03), pm = std('#e8e2d6', .7), G1 = GATE_X - .55, G2 = GATE_X + .55;
   const fencePts = [];
@@ -1844,9 +1904,52 @@ function makeVillageHouse(w, d, col, roofCol) {
 }
 
 /* ============================ ЛЮДИ (модель) ============================ */
+/* --- реалистичное лицо: рисуем кожу, тени, румянец, губы и веки на текстуре головы --- */
+function texFace(skin, o = {}) {
+  const [c, g] = cnv(512, 256); g.scale(.5, .5); const W = 1024, H = 512, cx = 256, ey = 228, ex = 68, ly = 329;
+  g.fillStyle = skin; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 7000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '120,55,40' : '255,236,222'},${rand(.01, .035)})`; g.beginPath(); g.arc(rand(0, W), rand(0, H), rand(1, 4), 0, 7); g.fill(); }
+  const soft = (x, y, rx, ry, rgb, a) => { g.save(); g.translate(x, y); g.scale(rx, ry); const gr = g.createRadialGradient(0, 0, 0, 0, 0, 1); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(-1, -1, 2, 2); g.restore(); };
+  for (const s of [-1, 1]) {
+    soft(cx + s * ex, ey - 6, 52, 34, '105,50,40', .26); // глазница
+    soft(cx + s * ex, ey + 28, 40, 14, '120,60,70', .14); // под глазом
+    soft(cx + s * 96, 296, 54, 40, '225,85,85', o.kid ? .3 : o.mom ? .24 : .14); // румянец
+    soft(cx + s * 160, 300, 56, 140, '95,42,30', .2); // скулы, края лица
+    soft(cx + s * 17, 268, 12, 34, '105,50,40', .3); // бока носа
+    soft(cx + s * 40, 308, 10, 28, '105,50,40', .13); // складки у рта
+  }
+  soft(cx, 250, 11, 44, '255,242,228', .4); // блик на носу
+  soft(cx, 160, 90, 34, '255,242,228', .2); // лоб
+  soft(cx, 292, 26, 9, '90,38,28', .32); // тень под носом
+  soft(cx, 366, 30, 12, '90,38,28', .22); // ямка под губой
+  soft(cx, 398, 46, 22, '255,242,228', .14); // подбородок
+  soft(cx, 440, 120, 40, '90,38,28', .22); // тень под челюстью
+  if (o.stubble) { soft(cx, 370, 120, 90, '60,55,60', .2); for (let i = 0; i < 2600; i++) { const x = cx + rand(-125, 125), y = rand(300, 450); if (Math.abs(x - cx) < 40 && Math.abs(y - ly) < 18) continue; g.fillStyle = `rgba(40,30,28,${rand(.1, .3)})`; g.fillRect(x, y, 1.6, 1.6); } }
+  if (o.freckles) for (let i = 0; i < 60; i++) { const s = Math.random() < .5 ? -1 : 1; g.fillStyle = `rgba(150,80,40,${rand(.2, .45)})`; g.beginPath(); g.arc(cx + s * rand(20, 100), rand(255, 300), rand(1.5, 3), 0, 7); g.fill(); }
+  for (const s of [-1, 1]) { // веки и ресницы
+    const x = cx + s * ex;
+    g.strokeStyle = 'rgba(110,60,48,.5)'; g.lineWidth = 3; g.beginPath(); g.ellipse(x, ey - 4, 42, 30, 0, Math.PI * 1.12, Math.PI * 1.88); g.stroke();
+    g.strokeStyle = 'rgba(28,16,10,.95)'; g.lineWidth = o.mom ? 7 : 4.5; g.beginPath(); g.ellipse(x, ey + 3, 40, 23, 0, Math.PI * 1.04, Math.PI * 1.96); g.stroke();
+    if (o.mom) { g.lineWidth = 2.5; for (let k = 0; k < 7; k++) { const a = Math.PI * (1.1 + k * .12), px = x + Math.cos(a) * 40, py = ey + 3 + Math.sin(a) * 23; g.beginPath(); g.moveTo(px, py); g.lineTo(px + Math.cos(a) * 9 + s * 3, py + Math.sin(a) * 9 - 2); g.stroke(); } }
+    g.strokeStyle = 'rgba(95,50,40,.45)'; g.lineWidth = 2; g.beginPath(); g.ellipse(x, ey - 2, 37, 22, 0, Math.PI * .12, Math.PI * .88); g.stroke();
+  }
+  const lc = o.lip || '#b46c66'; // губы
+  g.fillStyle = shade(lc, -.08); g.beginPath(); g.moveTo(cx - 38, ly); g.quadraticCurveTo(cx - 20, ly - 14, cx - 6, ly - 12); g.quadraticCurveTo(cx, ly - 8, cx + 6, ly - 12); g.quadraticCurveTo(cx + 20, ly - 14, cx + 38, ly); g.closePath(); g.fill();
+  g.fillStyle = lc; g.beginPath(); g.moveTo(cx - 38, ly); g.quadraticCurveTo(cx, ly + 24, cx + 38, ly); g.closePath(); g.fill();
+  soft(cx, ly + 9, 15, 4, '255,255,255', .28);
+  g.strokeStyle = 'rgba(60,18,18,.75)'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(cx - 38, ly); g.quadraticCurveTo(cx, ly + 3, cx + 38, ly); g.stroke();
+  return c;
+}
+// волосы: тонкие пряди разных оттенков
+function texHair(base) {
+  const S = 256; const [c, g] = cnv(S); g.fillStyle = base; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 2200; i++) { g.strokeStyle = shade(base, rand(-.45, .5)); g.globalAlpha = rand(.15, .5); g.lineWidth = rand(.5, 1.5); const x = rand(0, S), y = rand(-20, S); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + rand(-4, 4), y + 20, x + rand(-6, 6), y + rand(30, 70)); g.stroke(); }
+  g.globalAlpha = 1; return c;
+}
+const EYE_COLORS = ['#5a3a22', '#3a6a8a', '#4a6a3a', '#6a4a2a', '#2e4e6e'];
 function makeHuman(o) {
   const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
-  const mSkin = std(o.skin, .6), mTop = o.topMat || std(o.top, .85), mBot = std(o.bottom, .85), mShoe = std(o.shoes, .7), mHair = std(o.hair, .9);
+  const mSkin = std(o.skin, .55), mTop = o.topMat || std(o.top, .85), mBot = std(o.bottom, .85), mShoe = std(o.shoes, .7), mHair = new THREE.MeshStandardMaterial({ map: TX(texHair(o.hair), 2, 1), roughness: .6 });
   const legs = [];
   for (const s of [-1, 1]) {
     const hip = new THREE.Group(); hip.position.set(s * .1, .92, 0); body.add(hip);
@@ -1882,18 +1985,30 @@ function makeHuman(o) {
   }
   Cyl(body, .05, .055, .1, mSkin, 0, 1.47, 0, 10);
   const head = new THREE.Group(); head.position.y = 1.62; body.add(head);
-  Sph(head, .115, mSkin, 0, 0, 0, 1, 1.12, 1.05);
-  const eyeW = std('#ffffff', .3), eyeP = std('#1a1a1a', .2);
-  for (const s of [-1, 1]) { Sph(head, .021, eyeW, s * .042, .02, .1, 1, 1, .6, { cast: false }); Sph(head, .011, eyeP, s * .042, .02, .113, 1, 1, 1, { cast: false }); Sph(head, .022, mSkin, s * .115, 0, 0, .5, 1, 1); }
-  const brows = []; for (const s of [-1, 1]) { const b = B(head, .045, .01, .012, std(o.hair, .9), s * .042, .052, .108, { cast: false }); brows.push(b); }
-  Sph(head, .018, mSkin, 0, -.01, .12, 1, 1.2, 1);
-  const mouth = B(head, .045, .01, .01, std('#8a2a2a', .6), 0, -.055, .108, { cast: false });
+  const faceMat = new THREE.MeshStandardMaterial({ map: TX(texFace(o.skin, { kid: o.kind === 'kid', mom: o.kind === 'mom', stubble: o.kind === 'dad', freckles: o.kind === 'kid' && Math.random() < .4, lip: o.kind === 'mom' ? '#c2525e' : undefined }), 1), roughness: .5 });
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.115, 48, 32), faceMat); skull.scale.set(1, 1.12, 1.05); skull.castShadow = true; head.add(skull);
+  const eyeW = std('#f3efe8', .2), eyeI = std(o.eyes || pick(EYE_COLORS), .25), eyeP = std('#060606', .1), eyeH = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  for (const s of [-1, 1]) {
+    const ex = s * .042;
+    Sph(head, .02, eyeW, ex, .02, .1, 1.15, .72, .55, { cast: false }); // белок
+    Sph(head, .0095, eyeI, ex, .02, .1105, 1, 1, .35, { cast: false }); // радужка
+    Sph(head, .0047, eyeP, ex, .02, .1126, 1, 1, .3, { cast: false }); // зрачок
+    Sph(head, .0019, eyeH, ex + .003, .024, .1142, 1, 1, .5, { cast: false, seg: 8, seg2: 6 }); // блик
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(.0212, 18, 8, 0, Math.PI * 2, 0, Math.PI * .4), mSkin); lid.position.set(ex, .021, .1); lid.scale.set(1.14, .72, .58); lid.rotation.x = .2; head.add(lid); // верхнее веко
+    Sph(head, .026, mSkin, s * .114, .002, -.005, .42, 1.15, .8); // ухо
+    Sph(head, .012, std(shade(o.skin, -.25), .6), s * .118, .002, -.002, .3, .8, .6, { cast: false });
+  }
+  const brows = []; for (const s of [-1, 1]) { const b = B(head, .04, .0055, .008, std(shade(o.hair, -.1), .9), s * .043, .047, .109, { cast: false }); brows.push(b); }
+  Sph(head, .0075, mSkin, 0, -.002, .113, 1, 2.4, 1, { cast: false }); // спинка носа
+  Sph(head, .0105, mSkin, 0, -.02, .117, 1.05, .9, 1, { cast: false }); // кончик носа
+  for (const s of [-1, 1]) Sph(head, .0068, mSkin, s * .0095, -.024, .112, 1, .8, 1, { cast: false }); // крылья носа
+  const mouth = B(head, .026, .0035, .006, std('#4a1414', .6), 0, -.055, .106, { cast: false });
   if (o.kind === 'mom') {
     Sph(head, .125, mHair, 0, .03, -.02, 1.05, 1, 1.08); Sph(head, .06, mHair, 0, .05, -.14);
     if (o.curlers !== false) for (let i = 0; i < 5; i++) { const c = Cyl(head, .025, .025, .07, std(pick(['#ff9fd0', '#9fd0ff', '#ffe27a']), .6), -.08 + i * .04, .1, -.01 + (i % 2) * .03, 10, { rz: Math.PI / 2 }); c.position.set(-.08 + i * .04, .13 - Math.abs(i - 2) * .015, -.01 + (i % 2) * .03); }
   } else if (o.kind === 'dad') {
     const hair = new THREE.Mesh(new THREE.SphereGeometry(.122, 16, 10, 0, Math.PI * 2, 0, Math.PI * .42), mHair); hair.position.set(0, .02, -.015); hair.rotation.x = -.35; head.add(hair);
-    B(head, .07, .018, .02, mHair, 0, -.035, .112, { cast: false }); // усы
+    B(head, .058, .011, .014, mHair, 0, -.044, .11, { cast: false }); // усы
     const gm = M.black; for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.024, .004, 6, 16), gm); r.position.set(s * .042, .02, .118); head.add(r); }
     B(head, .03, .004, .004, gm, 0, .022, .12, { cast: false });
   } else {
@@ -2216,7 +2331,7 @@ function speak(who, text, vol = 1, dur, slow) { // slow — читает по с
 }
 
 /* ============================ ИГРОВОЕ СОСТОЯНИЕ ============================ */
-const game = { state: 'loading', t: 0, alarm: 0, hidden: null, decoy: false, spotted: 0, candies: 0, balls: 1, flashlight: false, noise: 0, toyBoxTaken: false, endT: 0, caughtBy: null, tries: 1, checkAt: 0, checkN: 0, hints: {}, hideYaw: 0, hidePitch: 0, chaseMusicT: 0, beat: 0, heartT: 0, cricketT: 2, tickT: 1, meteorT: 3 };
+const game = { state: 'loading', t: 0, alarm: 0, hidden: null, decoy: false, spotted: 0, candies: 0, balls: 1, flashlight: false, noise: 0, toyBoxTaken: false, endT: 0, caughtBy: null, tries: 1, checkAt: 0, checkN: 0, hints: {}, hideYaw: 0, hidePitch: 0, chaseMusicT: 0, beat: 0, heartT: 0, cricketT: 2, tickT: 1, meteorT: 3, map: 'home', aptDown: false, liftBox: null };
 const player = { fy: 0, vy: 0, landing: false, level: 0, x: 1.55, z: 1.6, vx: 0, vz: 0, yaw: 0, pitch: 0, h: 1.25, crouch: false, stamina: 1, bob: 0, stepAcc: 0, speed: 0, running: false };
 const keysDown = {};
 
@@ -2269,7 +2384,7 @@ function nextTry(p) { // попытки ещё есть: тебя отводят
 function checkTick() { // «Экстрим»: родители по очереди заходят каждые 5 минут по часам игры
   if (!DIFF.every || blind() || game.t < game.checkAt || game.alarm > 0) return;
   const free = q => q.state === 'task' && q.task && !q.task.special, a = parents[game.checkN % 2], b = parents[(game.checkN + 1) % 2], p = free(a) ? a : free(b) ? b : null; if (!p) return;
-  game.checkN++; game.checkAt = (Math.floor(game.t / DIFF.every) + 1) * DIFF.every; p.nextTask(p.kind === 'mom' ? MOM_TASKS.kidcheck : DAD_TASKS.kidcheck);
+  game.checkN++; game.checkAt = (Math.floor(game.t / DIFF.every) + 1) * DIFF.every; p.nextTask((p.kind === 'mom' ? (game.map === 'apt' ? APT_TASKS_MOM : MOM_TASKS) : (game.map === 'apt' ? APT_TASKS_DAD : DAD_TASKS)).kidcheck);
 }
 function cabTick(p) { // сложный и экстрим: родители замечают открытые шкафы
   if (!DIFF.cabs || blind() || callComing(p) || p.state === 'chase' || p.state === 'caughtPose') return;
@@ -2380,25 +2495,25 @@ class Parent {
   }
   routine() {
     if (game.alarm > 0) return this.alarmTask();
-    this.cycle++;
+    this.cycle++; const MT = game.map === 'apt' ? APT_TASKS_MOM : MOM_TASKS, DT = game.map === 'apt' ? APT_TASKS_DAD : DAD_TASKS;
     if (this.kind === 'mom') {
-      if (this.cycle === 1) return MOM_TASKS.laundry;
-      if (DIFF.checks && !DIFF.every && !blind() && (this.cycle === 2 || (this.sinceCheck >= 2 && Math.random() < .55) || this.sinceCheck >= 4)) { this.sinceCheck = 0; return MOM_TASKS.kidcheck; } // в практике детскую не проверяет
+      if (this.cycle === 1) return MT.laundry;
+      if (DIFF.checks && !DIFF.every && !blind() && (this.cycle === 2 || (this.sinceCheck >= 2 && Math.random() < .55) || this.sinceCheck >= 4)) { this.sinceCheck = 0; return MT.kidcheck; } // в практике детскую не проверяет
       this.sinceCheck++;
       const opts = ['dishes', 'bath', 'tv', 'hallwin', 'laundry'].filter(k => k !== this.lastTaskId);
-      return MOM_TASKS[pick(opts)];
+      return MT[pick(opts)];
     }
-    if (this.lastTaskId !== 'sofa') return DAD_TASKS.sofa;
-    if (DIFF.checks && !DIFF.every && !blind() && (!this.checked || Math.random() < .4)) { this.checked = true; return DAD_TASKS.kidcheck; }
-    const r = Math.random(); return r < .45 ? DAD_TASKS.fridge : r < .65 ? DAD_TASKS.bath : r < .82 ? DAD_TASKS.window : DAD_TASKS.door;
+    if (this.lastTaskId !== 'sofa') return DT.sofa;
+    if (DIFF.checks && !DIFF.every && !blind() && (!this.checked || Math.random() < .4)) { this.checked = true; return DT.kidcheck; }
+    const r = Math.random(); return r < .45 ? DT.fridge : r < .65 ? DT.bath : r < .82 ? DT.window : DT.door;
   }
   alarmTask() {
     if (Math.random() < .55) {
-      const opts = Object.values(HIDES).filter(h => h !== this.lastSpot && !(h === HIDES.bed && this.kind === 'dad'));
+      const opts = hidesHere().filter(h => h !== this.lastSpot && !(h === HIDES.bed && this.kind === 'dad'));
       const s = pick(opts); this.lastSpot = s;
       return { id: 'search', pt: [s.stand.x, s.stand.z], yaw: s.faceYaw, dur: [2.2, 3], anim: 'idle', special: 'checkHide', spot: s, text: 'ищет тебя!', walkText: 'ищет тебя!' };
     }
-    const r = pick(SEARCH_PTS); return { id: 'search', pt: r, yaw: rand(-3, 3), dur: [2, 3.5], anim: 'look', text: 'ищет тебя!', walkText: 'ищет тебя!' };
+    const r = pick(game.map === 'apt' ? APT_SEARCH : SEARCH_PTS); return { id: 'search', pt: r, yaw: rand(-3, 3), dur: [2, 3.5], anim: 'look', text: 'ищет тебя!', walkText: 'ищет тебя!' };
   }
   nextTask(forced) { const def = forced || this.routine(); this.task = def; this.lastTaskId = def.id; this.state = 'task'; this.phase = 'walk'; this.goTo(def.pt[0], def.pt[1]); }
   resumeTask() { this.state = 'task'; this.susp = Math.min(this.susp, .1); if (!this.task || game.alarm > 0) return this.nextTask(); this.phase = 'walk'; this.goTo(this.task.pt[0], this.task.pt[1]); }
@@ -2488,7 +2603,7 @@ class Parent {
     } else if (this.state !== 'chase') this.susp = Math.max(0, this.susp - dt * (this.state === 'suspicious' ? .1 : .25));
   }
   checkSee() {
-    if (game.hidden || game.state !== 'playing') return false;
+    if (game.hidden || game.state !== 'playing' || game.aptDown) return false;
     if (roomAt(player.x, player.z) === 'kid' || player.level !== 0 || player.fy > 2.6) return false; // в своей комнате (и в подвале) не видят
     if (blind()) return false; // режим практики: родители тебя не видят
     const dx = player.x - this.x, dz = player.z - this.z, d = Math.hypot(dx, dz); this.dist = d;
@@ -2542,7 +2657,7 @@ class Parent {
     }
   }
   maybeCheckSpot(x, z, chance) {
-    const near = Object.values(HIDES).filter(h => h !== HIDES.bed && Math.hypot(h.stand.x - x, h.stand.z - z) < 3.2);
+    const near = hidesHere().filter(h => h !== HIDES.bed && Math.hypot(h.stand.x - x, h.stand.z - z) < 3.2);
     if (near.length && Math.random() < chance) { this.checkSpot = pick(near); this.state = 'check'; this.checkPhase = 'go'; this.goTo(this.checkSpot.stand.x, this.checkSpot.stand.z); return true; }
     return false;
   }
@@ -2798,6 +2913,8 @@ const ENDINGS = [
     steps: ['Играй не в режиме «Практика» — там родители тебя не видят.', 'Зайди в гостиную и пройди перед папой, пока он смотрит футбол на диване.', 'Не убегай — пусть папа тебя догонит.', 'Если попытки ещё остались, тебя накажут и вернут в комнату — попадись снова. Концовка будет на последней попытке.'] },
   { id: 'house', icon: '🏠', name: 'Сбежал из дома', desc: 'Бронислав открывает заднюю дверь на кухне через панель управления в подвале и убегает по сугробам.',
     steps: ['Положи книжку на тумбочку у кровати (E) и возьми рюкзак у стола в детской.', 'Найди ключ от панели управления (синяя бирка «ПУ»): на второй тумбочке в спальне родителей, на полочке над унитазом в ванной или на кухне у разделочной доски.', 'Возьми зимние ботинки на полке в прихожей.', 'В ванной в полу есть маленький люк — нажми E и спустись в подвал.', 'Подойди к панели управления на стене подвала, открой её ключом и нажми «Открыть» у задней двери.', 'Поднимись в ванную и выйди через заднюю дверь на кухне (в северной стене). Мама может мыть там посуду — осторожно!'] },
+  { id: 'apt', icon: '🛗', name: 'Сбежал из квартиры', desc: 'Карта «Квартира родителей»: Бронислав выходит из квартиры на 9 этаже, спускается на лифте и выбегает из подъезда.',
+    steps: ['В меню выбери карту «Квартира родителей».', 'Возьми рюкзак в своей комнате, ботинки — в прихожей, а ключи поищи в квартире.', 'Тихонько открой входную дверь (E).', 'На площадке вызови лифт кнопкой (E), зайди в кабину и нажми «1».', 'На первом этаже открой дверь подъезда (E) — свобода!'] },
   { id: 'phone', icon: '📱', name: 'Папа разбил телефон', desc: 'Папа думает, что ему пишет сестра Оля. А Оля вдруг обзывается!',
     steps: ['Воткни вилку компьютера в розетку у стола и введи пароль с записки из шкафчика наверху.', 'Открой «Мессенджер» 📞 и нажми «Войти в другой аккаунт».', 'Напиши «Привет» и подожди, пока папа возьмёт телефон и ответит.', 'Напиши «Пошли поговорим», а потом «Ах ты дурак».'] },
 ];
@@ -2829,6 +2946,9 @@ function watchEnding(id) {
   if (id === 'house') {
     player.level = 0; Object.assign(player, { x: 12.25, z: 1.0, h: 1.25 }); game.endFrom = { x: 12.25, z: 1.0 }; panelState.doorOpen = true; backDoorCol.active = false; backDoorAng = 1.5; backDoor.rotation.y = 1.5; camera.position.set(12.25, 1.25, 1.0); camera.rotation.set(0, 0, 0);
     speak('bron', 'Ура! Я сбежал из дома!', 1, 3);
+  } else if (id === 'apt') {
+    game.map = 'apt'; camera.position.set(AX(7.5), 1.25, AZ(25.3)); camera.rotation.set(0, 0, 0);
+    speak('bron', 'Ура! Я сбежал из квартиры!', 1, 3);
   } else {
     frontDoor.rotation.y = 1.55; camera.position.set(GATE_X, 1.15, 24.6); camera.rotation.set(-.05, Math.PI, 0);
     speak('friends', 'Ура! Бронислав сбежал! Погнали на горку!', 1, 4);
@@ -2842,20 +2962,29 @@ function showDiffInfo() { $('diffInfo').textContent = DIFF.info + (nightOn ? ' �
 $('nightBtn').onclick = () => { nightOn = !nightOn; sessionStorage.setItem('pdr-night', nightOn ? '1' : ''); setNight(nightOn); showDiffInfo(); };
 showDiffInfo();
 $('playBtn').onclick = startGame;
+let selMap = sessionStorage.getItem('pdr-map') === 'apt' ? 'apt' : 'home';
+const markMap = () => document.querySelectorAll('#maps .map').forEach(x => x.classList.toggle('on', x.dataset.map === selMap)); markMap();
+document.querySelectorAll('#maps .map').forEach(b => b.onclick = () => {
+  const m = $('mapMsg');
+  if (!b.classList.contains('lock')) { selMap = b.dataset.map; sessionStorage.setItem('pdr-map', selMap); markMap(); }
+  if (b.classList.contains('lock')) { m.innerHTML = '🔒 Карта пока недоступна...<br>но-о-о-о в ближайшем обновлении мы её сделаем!!!'; m.classList.remove('hidden'); clearTimeout(m._t); m._t = setTimeout(() => m.classList.add('hidden'), 3500); }
+  else m.classList.add('hidden');
+});
 function startGame() {
   $('menu').classList.add('hidden');
   audioInit(); if (AU.ctx && AU.ctx.state === 'suspended') AU.ctx.resume();
   if (isTouch) { const el = document.documentElement; try { el.requestFullscreen && el.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => { }); } catch (e) { } }
-  if (sessionStorage.getItem('pdr-skipcut')) { sessionStorage.removeItem('pdr-skipcut'); endCutscene(); }
+  if (selMap === 'apt') startApt();
+  else if (sessionStorage.getItem('pdr-skipcut')) { sessionStorage.removeItem('pdr-skipcut'); endCutscene(); }
   else startCutscene();
 }
 function beginPlay() {
   $('pause').classList.add('hidden'); $('hud').classList.remove('hidden');
   game.state = 'playing'; game.t = 0; game.tries = DIFF.tries; game.checkAt = DIFF.every || 0; clock.getDelta(); lockAndPlay(); updateObjectives(); if (cheat('key')) giveAll(); $('adminTag').classList.toggle('hidden', !anyCheat()); syncTouch();
-  setTimeout(() => toast(DIFF.practice ? 'Режим практики: родители тебя не видят. Спокойно изучай дом!' : 'Мама закрыла дверь и выключила компьютер. Пора бежать к Макару и Егору!'), 600);
+  setTimeout(() => toast(DIFF.practice ? 'Режим практики: родители тебя не видят. Спокойно изучай дом!' : game.map === 'apt' ? 'Родители дома! Найди рюкзак, ботинки и ключи — и тихо к лифту 🛗' : 'Мама закрыла дверь и выключила компьютер. Пора бежать к Макару и Егору!'), 600);
   setTimeout(() => { if (game.book) toast('Ты учишь уроки 📖 Чтобы освободить руки, положи книжку на тумбочку слева', 4.5); }, 4200);
   if (game.night) setTimeout(() => toast('Наступила ночь 🌙 Фонарик — ' + (isTouch ? 'кнопка 🔦' : 'клавиша F'), 4.5), 15000);
-  if (DIFF.checks) setTimeout(() => toast('Подсказка: R у кровати — подложить подушки, будто ты уснул'), 11000);
+  if (DIFF.checks && game.map !== 'apt') setTimeout(() => toast('Подсказка: R у кровати — подложить подушки, будто ты уснул'), 11000);
 }
 
 /* ============================ HUD ============================ */
@@ -2872,6 +3001,12 @@ function renderInv() {
 }
 function updateObjectives() {
   if (game.chore) { $('objectives').innerHTML = choreText(); return; }
+  if (game.map === 'apt') {
+    const lift = game.aptDown || ['closing', 'ride', 'arrive', 'done'].includes(LIFT.st);
+    const o = [[inv.backpack, '🎒 Возьми рюкзак (в твоей комнате)'], [inv.sneakers, '🥾 Найди ботинки (в прихожей)'], [inv.keys, '🔑 Найди ключи от квартиры'], [aptDoor.userData.open || game.aptDown, '🚪 Тихо открой входную дверь'], [LIFT.st !== 'closed' || game.aptDown, '🔘 Вызови лифт на площадке'], [lift, '🛗 Зайди в лифт и нажми «1»'], [false, '🏃 Выбеги из подъезда во двор']];
+    $('objectives').innerHTML = '<h3>ЗАДАНИЯ · 9 ЭТАЖ</h3>' + (DIFF.practice ? '' : `<div class="o">${'❤️'.repeat(game.tries)}${'🖤'.repeat(Math.max(0, DIFF.tries - game.tries))} Попытки: ${game.tries}</div>`) + o.map(([d, t]) => `<div class="o ${d ? 'done' : ''}">${d ? '✅' : '⬜'} ${t}</div>`).join('');
+    return;
+  }
   const o = [[inv.backpack, '🎒 Возьми рюкзак (в твоей комнате)'], [inv.sneakers, '🥾 Найди зимние ботинки (у входной двери)'], [inv.keys, '🔑 Найди ключи от двери (где-то в доме)'], [frontDoorOpen > 0 || frontDoorOpening, '🚪 Открой входную дверь'], [false, '🛷 Беги к калитке — там ждут Макар и Егор']];
   $('objectives').innerHTML = '<h3>ЗАДАНИЯ</h3>' + (DIFF.practice ? '' : `<div class="o">${'❤️'.repeat(game.tries)}${'🖤'.repeat(Math.max(0, DIFF.tries - game.tries))} Попытки: ${game.tries}</div>`) + (game.book ? '<div class="o">📖 Положи книжку на тумбочку</div>' : '') + o.map(([d, t]) => `<div class="o ${d ? 'done' : ''}">${d ? '✅' : '⬜'} ${t}</div>`).join('') +
     `<div class="o">🍬 Конфеты: ${game.candies}/${candyTotal}</div>` + (PCS.note ? `<div class="o">📝 Пароль от компа: <b>BRONISLAV2018</b></div>` : '') + (inv.panelKey ? `<div class="o">🔑 Ключ от панели (панель — в подвале)</div>` : '') + (panelState.doorOpen ? `<div class="o" style="color:#7dff8a">🚪 Задняя дверь на кухне открыта!</div>` : '') + (game.alarm > 0 ? `<div class="tip" style="color:#ff8a7a">⚠️ Родители ищут тебя! (${Math.ceil(game.alarm)})</div>` : `<div class="tip">💡 ${TIPS[tipI]}</div>`);
@@ -2934,7 +3069,8 @@ function updatePlayer(dt) {
   const p = { x: player.x, z: player.z }, steps = Math.max(1, Math.ceil(Math.hypot(player.vx, player.vz) * dt / .12)); // маленькими шагами, чтобы на турбо не пролететь сквозь стену
   for (let i = 0; i < steps; i++) { p.x += player.vx * dt / steps; p.z += player.vz * dt / steps; if (player.level === -1) cellarCollide(p); else { collideCircle(p, .25, player.fy); spawnCollide(p); } }
   if (game.chore) { const b = game.chore.box; p.x = clamp(p.x, b[0], b[1]); p.z = clamp(p.z, b[2], b[3]); player.fy = 0; } // с наказания не убежишь
-  p.x = clamp(p.x, -14, 34); p.z = Math.max(p.z, -14); flyTick(dt);
+  if (game.liftBox) { const b = game.liftBox; p.x = clamp(p.x, b[0], b[1]); p.z = clamp(p.z, b[2], b[3]); }
+  if (game.map !== 'apt') { p.x = clamp(p.x, -14, 34); p.z = Math.max(p.z, -14); } flyTick(dt);
   player.x = p.x; player.z = p.z;
   player.speed = Math.hypot(player.vx, player.vz);
   player.h = lerp(player.h, (player.crouch ? .72 : 1.25) * Math.min(TUNE.body, 1.5), Math.min(1, dt * 9)); // ростом под потолок, не выше
@@ -2974,11 +3110,11 @@ function updatePlayer(dt) {
   let lbl = currentIt ? currentIt.label() : ''; if (isTouch) lbl = lbl.replace(/<b>E<\/b> — /, '✋ ').replace(/<b>R<\/b> — /, (currentIt && currentIt.altIc || '🛏️') + ' '); if (lbl !== promptWas) $('prompt').innerHTML = promptWas = lbl;
   if (currentIt && !lbl) currentIt = null;
   // победа
-  if (player.z > 24.4) win();
+  if (game.map !== 'apt' && player.z > 24.4) win();
   if (panelState.doorOpen && player.level === 0 && player.fy < 1.5 && player.z < -.55 && player.x > 11.4 && player.x < 13.1) {
     if (inv.backpack && inv.sneakers) houseEscape(); else { player.z = .4; player.vz = 0; toast(!inv.backpack ? 'Сначала возьми рюкзак!' : 'Босиком в сугроб?! Найди зимние ботинки!'); }
   }
-  if (!game.hints.outside && player.z > 13.4) { game.hints.outside = 1; toast('Ты на улице! Беги к калитке! 🌙'); }
+  if (game.map !== 'apt' && !game.hints.outside && player.z > 13.4) { game.hints.outside = 1; toast('Ты на улице! Беги к калитке! 🌙'); }
 }
 
 /* ============================ МИР: АНИМАЦИИ ============================ */
@@ -3004,7 +3140,7 @@ function drawTV(t) {
   tvTex.needsUpdate = true;
 }
 function updateWorld(dt) {
-  game.t += dt;
+  game.t += dt; if (game.map === 'apt') aptTick(dt);
   tvT += dt; if (tvT > .08) { tvT = 0; drawTV(game.t); }
   tvLight.intensity = panelState.tvOff ? 0 : 1.8 + Math.sin(game.t * 7) * .4 + Math.sin(game.t * 13.3) * .3; tvLight.color.setHSL(.58 + Math.sin(game.t * .5) * .06, .5, .6);
   if (window.__mobile) window.__mobile.rotation.y += dt * .15;
@@ -3057,7 +3193,7 @@ function loop() {
     updatePlayer(dt); for (const p of parents) p.update(dt); updateBalls(dt); updateWorld(dt); pcMusicTick(dt); updateHUD(dt);
   } else if (game.state === 'caught') {
     game.endT += dt; updateWorld(dt); const p = game.caughtBy;
-    if (game.endT > 2.3 && !game.watch) { if (--game.tries > 0) startChore(p); else { game.state = 'done'; showEnd(false); } return; } // наказывают каждый раз, а в последний — сразу концовка
+    if (game.endT > 2.3 && !game.watch) { if (--game.tries > 0) { if (game.map === 'apt') aptNextTry(p); else startChore(p); } else { game.state = 'done'; showEnd(false); } return; } // наказывают каждый раз, а в последний — сразу концовка
     if (game.endT > 2.3) { if (!game.pun) startPunishment(p); punishTick(dt); if (game.pun.t > game.pun.dur && $('endScreen').classList.contains('hidden')) showEnd(false); renderer.render(scene, camera); return; }
     p.animate(dt);
     // камера смотрит на родителя
@@ -3070,7 +3206,10 @@ function loop() {
     updateWorld(dt); smashTick(dt); subT -= dt; if (subT <= 0) $('subtitle').style.opacity = 0;
   } else if (game.state === 'won') {
     game.endT += dt; updateWorld(dt); for (const p of parents) p.animate(dt);
-    if (game.ending === 'house') { // выбегает через заднюю дверь по сугробам
+    if (game.ending === 'apt') { // выбегает из подъезда во двор
+      aptExit.rotation.y = -1.4 * Math.min(1, game.endT * 1.2); if (game.endT > .7) camera.position.z -= dt * 1.6;
+      camera.rotation.y += angDiff(camera.rotation.y, 0) * Math.min(1, dt * 3); camera.rotation.x = lerp(camera.rotation.x, 0, Math.min(1, dt * 3));
+    } else if (game.ending === 'house') { // выбегает через заднюю дверь по сугробам
       const k = clamp(game.endT / 3.5, 0, 1), e = k * k * (3 - 2 * k), f = game.endFrom || { x: 12.25, z: -.6 };
       camera.position.set(lerp(f.x, 12.8, e), 1.2 + Math.abs(Math.sin(game.endT * 9)) * .04 * (1 - k), lerp(f.z, -6.5, e));
       camera.rotation.y += angDiff(camera.rotation.y, .25 * e) * Math.min(1, dt * 3); camera.rotation.x = lerp(camera.rotation.x, -.02, Math.min(1, dt * 3));
@@ -3258,6 +3397,9 @@ function showEnd(won) {
     } else if (game.ending === 'house') {
       $('endTitle').textContent = 'СБЕЖАЛ ИЗ ДОМА! 🏠';
       $('endText').innerHTML = '<b style="color:#ffe27a">Концовка: «Сбежал из дома»</b><br>Бронислав нашёл ключ, спустился через люк в ванной в подвал, открыл заднюю дверь через панель управления умным домом и убежал по сугробам к Макару и Егору.<br><span style="opacity:.7">...а мама так и не поняла, кто открыл дверь 😎</span>';
+    } else if (game.ending === 'apt') {
+      $('endTitle').textContent = 'СБЕЖАЛ ИЗ КВАРТИРЫ! 🛗';
+      $('endText').innerHTML = '<b style="color:#ffe27a">Концовка: «Сбежал из квартиры»</b><br>Бронислав тихо выбрался из квартиры, спустился на лифте с 9 этажа и выбежал из подъезда во двор к Макару и Егору!<br><span style="opacity:.7">...а мамин борщ пока остынет 😉</span>';
     } else {
       $('endTitle').textContent = 'СВОБОДА! ❄️';
       $('endText').innerHTML = '<b style="color:#ffe27a">Концовка: «К друзьям на горку»</b><br>Бронислав тихонько выбрался из дома, и вы с Макаром и Егором катались с горки и лепили снеговиков до самого вечера!<br><span style="opacity:.7">...а уроки подождут 😉</span>';
@@ -3274,7 +3416,7 @@ function showEnd(won) {
   if (!game.watch && refreshAdmin()) $('endText').innerHTML += '<br><b style="color:#7fb8ff">🔧 Все концовки пройдены! Теперь у тебя есть админ-панель. Навсегда! Она в меню.</b>';
   const stars = won ? (game.spotted === 0 ? '⭐⭐⭐' : game.spotted < 3 ? '⭐⭐' : '⭐') : '';
   $('againBtn').textContent = game.watch ? 'В МЕНЮ' : 'ЕЩЁ РАЗ';
-  $('endStats').innerHTML = `Время: ${mm}:${ss} &nbsp;·&nbsp; Конфеты: ${game.candies}/${candyTotal} &nbsp;·&nbsp; Тебя замечали: ${game.spotted} раз` + (won ? `<br>Оценка: ${stars} &nbsp;·&nbsp; Сложность: ${DIFF.label}` : '') + `<br><span style="opacity:.7">Ключи были ${keySpot.where}</span>`;
+  $('endStats').innerHTML = `Время: ${mm}:${ss} &nbsp;·&nbsp; ${game.map === 'apt' ? '' : `Конфеты: ${game.candies}/${candyTotal} &nbsp;·&nbsp; `}Тебя замечали: ${game.spotted} раз` + (won ? `<br>Оценка: ${stars} &nbsp;·&nbsp; Сложность: ${DIFF.label}` : '') + `<br><span style="opacity:.7">Ключи были ${keySpot.where}</span>`;
   if (game.watch) $('endStats').innerHTML = '<span style="opacity:.7">Повтор концовки</span>';
 }
 
@@ -3365,7 +3507,7 @@ function setNight(on) {
   if (game.night === on) return; game.night = on; game.flashlight = false; flash.visible = on; flash.intensity = 0; nightLamps.forEach(l => l.visible = on);
   hemi.color.set(on ? 0x8fa8e8 : 0xe2ecff); hemi.groundColor.set(on ? 0x3a3a55 : 0x9a9088); hemi.intensity = on ? .8 : 1.25;
   moon.color.set(on ? 0xa8c0ff : 0xfff0da); moon.intensity = on ? .5 : 2.3;
-  sky.material.map = on ? nightSky : daySky; scene.background.set(on ? 0x16244c : 0xc4d6e6); scene.fog.color.set(on ? 0x1c2b55 : 0xd6e2ec);
+  sky.material.map = on ? nightSky : daySky; (window.__aptViews || []).forEach(m => m.color.set(on ? 0x3a4670 : 0xffffff)); scene.background.set(on ? 0x16244c : 0xc4d6e6); scene.fog.color.set(on ? 0x1c2b55 : 0xd6e2ec);
   M.emissiveWarm.emissiveIntensity = on ? 2.2 : .5; glowStarMat.color.set(on ? 0xc8ff9a : 0xf4f8e0); glowStarMat.opacity = on ? .9 : .35;
   $('tFlash').classList.toggle('hidden', !on); renderer.shadowMap.needsUpdate = true;
 }
@@ -3946,18 +4088,18 @@ function setBox(x0, z0, w, d, wallMat, floorMat, skip = {}) {
   if (!skip.w) B(scene, .15, H, d, wallMat, x0 - .075, 0, z0 + d / 2);
   if (!skip.e) B(scene, .15, H, d, wallMat, x0 + w + .075, 0, z0 + d / 2);
 }
-const paperMat = std('#ffffff', .9);
+const paperMat = std('#ffffff', .9), SCHOOL_MATS = {};
 let bronPaper;
 { // КЛАСС (x 100..109)
   const wm = texMat(texWallpaper('#d6e8cf', '#d6e8cf', 'paint'), .8), fl = texMat(texTiles('#c9b48a', '#bba57a', 2, '#a8946a', 1), .8);
-  setBox(100, 0, 9, 8, wm, fl, { e: true });
+  setBox(100, 0, 9, 8, wm, fl, { e: true }); SCHOOL_MATS.wm = wm;
   { // восточная стена с тремя настоящими окнами (z 1.0..2.2, 3.2..4.4, 5.3..6.5; y 1.0..2.3)
     const WX = 109.075, wins = [[1.0, 2.2], [3.2, 4.4], [5.3, 6.5]]; let cur = 0;
     for (const [a, b] of wins) { B(scene, .15, H, a - cur, wm, WX, 0, (cur + a) / 2); B(scene, .15, 1.0, b - a, wm, WX, 0, (a + b) / 2); B(scene, .15, H - 2.3, b - a, wm, WX, 2.3, (a + b) / 2); cur = b; }
     B(scene, .15, H, 8 - cur, wm, WX, 0, (cur + 8) / 2);
     for (const [a, b] of wins) fakeWindow(WX, 1.65, (a + b) / 2, -Math.PI / 2, b - a, 1.3, M.glass);
   }
-  B(scene, 9, 1.0, .02, std('#9cc48f', .8), 104.5, 0, .01, { cast: false });
+  SCHOOL_MATS.wains = B(scene, 9, 1.0, .02, std('#9cc48f', .8), 104.5, 0, .01, { cast: false });
   const [c, g] = cnv(1024, 384); g.fillStyle = '#1f4a36'; g.fillRect(0, 0, 1024, 384); g.fillStyle = 'rgba(255,255,255,.08)'; for (let i = 0; i < 40; i++) g.fillRect(rand(0, 1024), rand(0, 384), rand(20, 120), 3);
   g.fillStyle = '#f4f4ec'; g.font = 'bold 64px Comic Sans MS, Trebuchet MS'; g.textAlign = 'center'; g.fillText('Контрольная работа', 512, 90);
   g.font = '40px Comic Sans MS, Trebuchet MS'; g.textAlign = 'left'; g.fillText('1)  25 + 37 = ?', 90, 180); g.fillText('2)  8 × 7 = ?', 90, 240); g.fillText('3)  Реши задачу №5', 90, 300); g.textAlign = 'right'; g.fillText('2 декабря', 960, 180);
@@ -4039,6 +4181,456 @@ let toiletSash;
 }
 for (const o of [...scene.children]) if (!_before.has(o)) SETS.add(o); // копия списка: add() убирает объект из scene.children
 scene.add(SETS); SETS.visible = false;
+
+/* ============================ КАРТА «КВАРТИРА РОДИТЕЛЕЙ»: панельный дом, 9 этаж, лифт ============================ */
+// всё строим в своих координатах квартиры: AX(x), AZ(z) — где это в мире
+const AX = x => AOX + x, AZ = z => AOZ + z;
+function texPodezd() { // подъезд: снизу зелёная масляная краска, сверху побелка
+  const S = 512; const [c, g] = cnv(S); const k = S / 2.8, yl = S - 1.5 * k;
+  g.fillStyle = '#e9e8e0'; g.fillRect(0, 0, S, yl); g.fillStyle = '#3d7559'; g.fillRect(0, yl, S, S - yl);
+  for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${rand(.02, .06)})`; g.fillRect(rand(0, S), rand(0, S), rand(1, 4), rand(1, 4)); }
+  g.fillStyle = 'rgba(255,255,255,.13)'; for (let i = 0; i < 50; i++) g.fillRect(rand(0, S), yl + rand(6, S - yl), rand(10, 70), 1.5);
+  g.fillStyle = '#244a36'; g.fillRect(0, yl - 3, S, 6);
+  for (let i = 0; i < 14; i++) { g.fillStyle = 'rgba(70,80,70,.13)'; g.fillRect(rand(0, S), yl - rand(0, 50), rand(1, 3), rand(10, 50)); }
+  return c;
+}
+function texParquet() { // советский паркет «шашкой»
+  const S = 512; const [c, g] = cnv(S); const q = S / 4, n = 4, pw = q / n;
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+    const vert = (i + j) % 2 === 0;
+    for (let k = 0; k < n; k++) {
+      const x = i * q + (vert ? k * pw : 0), y = j * q + (vert ? 0 : k * pw), w = vert ? pw : q, h = vert ? q : pw;
+      g.fillStyle = shade('#9a6a3c', rand(-.2, .12)); g.fillRect(x, y, w, h);
+      for (let l = 0; l < 6; l++) { g.strokeStyle = `rgba(50,24,8,${rand(.05, .15)})`; g.lineWidth = rand(.5, 1.4); g.beginPath(); if (vert) { const xx = x + rand(2, w - 2); g.moveTo(xx, y); g.bezierCurveTo(xx + rand(-3, 3), y + h / 3, xx + rand(-3, 3), y + h * 2 / 3, xx + rand(-2, 2), y + h); } else { const yy = y + rand(2, h - 2); g.moveTo(x, yy); g.bezierCurveTo(x + w / 3, yy + rand(-3, 3), x + w * 2 / 3, yy + rand(-3, 3), x + w, yy + rand(-2, 2)); } g.stroke(); }
+      g.strokeStyle = 'rgba(30,14,4,.55)'; g.lineWidth = 1.5; g.strokeRect(x + .5, y + .5, w - 1, h - 1);
+    }
+  }
+  grain(g, S, S, 3000, .04); return c;
+}
+function texLino() { // линолеум «под плитку»
+  const S = 256; const [c, g] = cnv(S); g.fillStyle = '#b79a6e'; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '90,60,30' : '230,210,170'},${rand(.04, .12)})`; g.beginPath(); g.arc(rand(0, S), rand(0, S), rand(1, 5), 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(80,50,25,.45)'; g.lineWidth = 3; for (let x = 0; x <= S; x += 128) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, S); g.stroke(); g.beginPath(); g.moveTo(0, x); g.lineTo(S, x); g.stroke(); }
+  g.fillStyle = 'rgba(120,70,35,.35)'; for (const [x, y] of [[64, 64], [192, 192], [64, 192], [192, 64]]) { g.beginPath(); g.moveTo(x, y - 26); g.lineTo(x + 26, y); g.lineTo(x, y + 26); g.lineTo(x - 26, y); g.closePath(); g.fill(); }
+  return c;
+}
+function texOilcloth() { // клеёнка в клетку
+  const S = 128; const [c, g] = cnv(S); g.fillStyle = '#fbf6ee'; g.fillRect(0, 0, S, S);
+  g.fillStyle = 'rgba(200,40,40,.55)'; for (let i = 0; i < S; i += 32) { g.fillRect(i, 0, 16, S); g.fillRect(0, i, S, 16); }
+  g.fillStyle = '#2f8a3a'; for (const [x, y] of [[24, 24], [88, 88]]) { g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); } return c;
+}
+function texQuilt(base) { // дерматин на входной двери, с гвоздиками
+  const S = 256; const [c, g] = cnv(S); g.fillStyle = base; g.fillRect(0, 0, S, S); grain(g, S, S, 3000, .08);
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; for (let k = -S; k < S * 2; k += 64) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + S, S); g.stroke(); g.beginPath(); g.moveTo(k, 0); g.lineTo(k - S, S); g.stroke(); }
+  g.fillStyle = '#d8b25a'; for (let x = 0; x <= S; x += 64) for (let y = 0; y <= S; y += 64) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); g.beginPath(); g.arc(x + 32, y + 32, 5, 0, 7); g.fill(); }
+  return c;
+}
+function texCityView(ground) { // вид из окна: панельки, церковь, труба ТЭЦ, двор в снегу
+  const W = 2048, Hh = 1024, [c, g] = cnv(W, Hh), hy = ground ? 640 : 380;
+  const sk = g.createLinearGradient(0, 0, 0, hy); sk.addColorStop(0, '#86a9cd'); sk.addColorStop(1, '#e6edf3'); g.fillStyle = sk; g.fillRect(0, 0, W, hy + 2);
+  for (let i = 0; i < 14; i++) { const x = rand(0, W), y = rand(30, hy * .55); g.fillStyle = 'rgba(255,255,255,.5)'; for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(x + rand(-80, 80), y + rand(-12, 12), rand(40, 110), rand(12, 28), 0, 0, 7); g.fill(); } }
+  g.fillStyle = '#eef2f6'; g.fillRect(0, hy, W, Hh - hy);
+  const panel = (x, w, top, bot, col, haze, floors) => {
+    g.fillStyle = col; g.fillRect(x, top, w, bot - top);
+    const fh = (bot - top) / floors, cols = Math.max(2, Math.round(w / (fh * 1.15)));
+    for (let f = 0; f < floors; f++) for (let k = 0; k < cols; k++) { g.fillStyle = Math.random() < .07 ? '#f2d48a' : Math.random() < .5 ? '#4e5d72' : '#66758a'; g.fillRect(x + (k + .25) * w / cols, top + (f + .3) * fh, w / cols * .5, fh * .42); }
+    g.fillStyle = 'rgba(0,0,0,.1)'; for (let f = 1; f < floors; f++) g.fillRect(x, top + f * fh - 1, w, 1.5);
+    g.fillStyle = '#f7f9fb'; g.fillRect(x - 2, top - 5, w + 4, 7);
+    if (haze) { g.fillStyle = `rgba(228,235,242,${haze})`; g.fillRect(x - 2, top - 5, w + 4, bot - top + 5); }
+  };
+  const tree = (x, y, h, birch) => { g.strokeStyle = birch ? '#e8e4dc' : '#3a2e28'; g.lineWidth = h * .05; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y - h); g.stroke(); g.strokeStyle = 'rgba(50,40,35,.7)'; g.lineWidth = 1.2; for (let i = 0; i < 14; i++) { const yy = y - h * rand(.35, 1), a = rand(-1, 1); g.beginPath(); g.moveTo(x, yy); g.lineTo(x + a * h * .35, yy - h * rand(.1, .3)); g.stroke(); } };
+  const car = (x, y, s) => { g.fillStyle = pick(['#a83232', '#2f5aa8', '#e0e0e0', '#333', '#2f7a4a', '#c9a227']); g.fillRect(x, y - 10 * s, 44 * s, 10 * s); g.fillRect(x + 9 * s, y - 17 * s, 24 * s, 8 * s); g.fillStyle = '#fff'; g.fillRect(x + 8 * s, y - 19 * s, 27 * s, 3 * s); g.fillStyle = '#111'; g.fillRect(x + 6 * s, y - 2 * s, 7 * s, 4 * s); g.fillRect(x + 31 * s, y - 2 * s, 7 * s, 4 * s); };
+  // дальние дома в дымке
+  for (let x = -40; x < W; x += rand(70, 170)) panel(x, rand(60, 130), hy - rand(40, 150), hy + 20, pick(['#d7d2c6', '#cfd4d8', '#e0d6c2', '#c9cfc9']), .5, rand(9, 17) | 0);
+  { // церковь с золотыми куполами
+    const x = ground ? 1500 : 1380, y = hy + 18; g.fillStyle = '#f4f1ea'; g.fillRect(x, y - 70, 90, 70); g.fillRect(x + 30, y - 110, 30, 40);
+    for (const [dx, dy, r] of [[45, 112, 14], [12, 72, 9], [78, 72, 9]]) { g.fillStyle = '#d9a93a'; g.beginPath(); g.ellipse(x + dx, y - dy - r * .6, r, r * 1.25, 0, 0, 7); g.fill(); g.strokeStyle = '#d9a93a'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + dx, y - dy - r * 1.8); g.lineTo(x + dx, y - dy - r * 3); g.moveTo(x + dx - 5, y - dy - r * 2.5); g.lineTo(x + dx + 5, y - dy - r * 2.5); g.stroke(); }
+  }
+  { // труба ТЭЦ с паром
+    const x = ground ? 260 : 320; for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#c8423a' : '#f2f2f2'; g.fillRect(x, hy + 10 - 230 + i * 30, 26, 30); }
+    for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(250,250,252,${.6 - i * .05})`; g.beginPath(); g.ellipse(x + 13 + i * 18, hy - 240 - i * 14, 26 + i * 6, 18 + i * 3, 0, 0, 7); g.fill(); }
+  }
+  if (!ground) {
+    for (let x = -60; x < W; x += rand(260, 420)) { const w = rand(200, 330), top = hy + rand(-60, 70); panel(x, w, top, Hh, pick(['#e2dccf', '#d3d8dc', '#e7dcc6', '#d8cfc0']), .12, 12); }
+    g.fillStyle = '#f1f4f7'; g.fillRect(0, 880, W, 144);
+    for (let i = 0; i < 26; i++) tree(rand(0, W), rand(900, 1020), rand(40, 90), Math.random() < .3);
+    for (let i = 0; i < 16; i++) car(rand(0, W), rand(960, 1015), .8);
+  } else {
+    for (let x = -60; x < W; x += rand(380, 520)) panel(x, rand(320, 450), rand(90, 220), hy + 30, pick(['#e2dccf', '#d3d8dc', '#e7dcc6']), 0, 12);
+    for (let i = 0; i < 18; i++) tree(rand(0, W), hy + rand(10, 40), rand(110, 220), Math.random() < .35);
+    for (let i = 0; i < 7; i++) car(rand(0, W), hy + rand(60, 120), 2.6);
+    g.fillStyle = '#d9dfe5'; g.beginPath(); g.moveTo(900, Hh); g.lineTo(1000, hy + 40); g.lineTo(1050, hy + 40); g.lineTo(1250, Hh); g.fill(); // тропинка
+  }
+  return c;
+}
+const APT_TASKS_MOM = {
+  laundry: { id: 'laundry', pt: [AX(9.95), AZ(2.3)], yaw: Math.PI / 2, dur: [8, 11], anim: 'work', text: 'складывает бельё (спальня)', line: ['Так, эту рубашку сюда...', 'Опять носки без пары...'] },
+  dishes: { id: 'dishes', pt: [AX(1.0), AZ(3.2)], yaw: -Math.PI / 2, dur: [9, 13], anim: 'work', text: 'моет посуду (кухня)', line: ['Опять гора посуды...', 'Ля-ля-ля...'] },
+  bath: { id: 'bath', pt: [AX(4.5), AZ(7.3)], yaw: -Math.PI / 2, dur: [6, 8], anim: 'work', text: 'в ванной', line: ['Где мой крем?..'] },
+  tv: { id: 'tv', pt: [AX(1.0), AZ(2.0)], yaw: -Math.PI / 2, dur: [10, 14], anim: 'work', text: 'готовит ужин (кухня)', line: ['Макароны опять... Денег-то нет.', 'Так, соль, перец...'] },
+  hallwin: { id: 'hallwin', pt: [AX(7.0), AZ(7.4)], yaw: -Math.PI / 2, dur: [4, 6], anim: 'work', text: 'у зеркала (прихожая)', line: ['Так, причёска в порядке...'] },
+  kidcheck: { id: 'kidcheck', pt: [AX(10.6), AZ(6.9)], yaw: 0, dur: [4, 4], anim: 'idle', text: 'проверяет детскую!', special: 'bedcheck', walkText: 'идёт проверить детскую!' },
+};
+const APT_TASKS_DAD = {
+  sofa: { id: 'sofa', pt: [AX(5.4), AZ(1.1)], seat: [AX(4.6), AZ(1.1)], yaw: Math.PI / 2, dur: [38, 60], anim: 'sit', text: 'смотрит футбол (гостиная)' },
+  fridge: { id: 'fridge', pt: [AX(1.05), AZ(.95)], yaw: -Math.PI / 2, dur: [6, 8], anim: 'work', text: 'у холодильника (кухня)', line: ['Где моя колбаса?', 'Пустой холодильник... Эх, налоги.'] },
+  bath: { id: 'bath', pt: [AX(4.5), AZ(7.3)], yaw: -Math.PI / 2, dur: [6, 8], anim: 'idle', text: 'в ванной' },
+  window: { id: 'window', pt: [AX(6.2), AZ(.85)], yaw: Math.PI, dur: [5, 7], anim: 'idle', text: 'смотрит в окно (гостиная)', line: ['Машина на месте...', 'Опять снег пошёл.'] },
+  door: { id: 'door', pt: [AX(7.45), AZ(8.35)], yaw: 0, dur: [3, 4], anim: 'work', text: 'проверяет дверь!', line: ['Закрыто? Закрыто.'] },
+  kidcheck: { id: 'kidcheck', pt: [AX(10.9), AZ(6.5)], yaw: 0, dur: [4, 4], anim: 'idle', text: 'проверяет детскую!', special: 'bedcheck', walkText: 'идёт проверить детскую!' },
+};
+const APT_SEARCH = [[10.6, 6.6], [9.8, 2.5], [5.6, 3.8], [2.2, 4.1], [1.8, 6.6], [4.5, 7.3], [7.45, 7.6], [6.0, 5.4]].map(([x, z]) => [AX(x), AZ(z)]);
+const APT_KEYS = [
+  { x: AX(2.0), y: .78, z: AZ(2.6), where: 'на кухонном столе' },
+  { x: AX(12.25), y: .56, z: AZ(.95), where: 'на тумбочке в спальне' },
+  { x: AX(6.67), y: .47, z: AZ(8.2), where: 'на банкетке в прихожей' },
+  { x: AX(.55), y: .77, z: AZ(7.3), where: 'на столе в кабинете' },
+];
+const LIFT = { st: 'closed', t: 0 }, LX = 9.1;
+let aptDoor = null, aptExit = null, liftDispTex = null, liftDispCv = null, poorSchool = null;
+function hidesHere() { return Object.values(HIDES).filter(h => (h.map || 'home') === game.map); }
+function drawLiftDisp(n) { const [c, g] = liftDispCv; g.fillStyle = '#100808'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#ff4a2a'; g.font = 'bold 50px monospace'; g.textAlign = 'center'; g.fillText(n, 64, 50); liftDispTex.needsUpdate = true; }
+function texFacade() { // фасад нового ЖК: графитовые панели, окна в пол, деревянный «плавник»
+  const S = 256; const [c, g] = cnv(S); g.fillStyle = '#3b3e44'; g.fillRect(0, 0, S, S); grain(g, S, S, 1500, .04);
+  const gr = g.createLinearGradient(0, 30, 0, 230); gr.addColorStop(0, '#6f8aa6'); gr.addColorStop(.55, '#2c3c52'); gr.addColorStop(1, '#1d2838');
+  g.fillStyle = gr; g.fillRect(24, 28, 168, 200); g.fillStyle = 'rgba(255,255,255,.16)'; g.beginPath(); g.moveTo(24, 150); g.lineTo(120, 28); g.lineTo(150, 28); g.lineTo(24, 186); g.fill();
+  g.fillStyle = '#1b1c1f'; g.fillRect(24, 26, 168, 4); g.fillRect(24, 226, 168, 4); g.fillRect(106, 28, 4, 200); g.fillRect(22, 28, 4, 200); g.fillRect(190, 28, 4, 200);
+  g.fillStyle = 'rgba(200,220,235,.35)'; g.fillRect(24, 150, 168, 3); // стеклянное ограждение
+  g.fillStyle = '#e4e1da'; g.fillRect(0, 236, S, 20); // светлая плита перекрытия
+  const wd = g.createLinearGradient(208, 0, 240, 0); wd.addColorStop(0, '#8a5a34'); wd.addColorStop(.5, '#b07a48'); wd.addColorStop(1, '#7a4c2a'); g.fillStyle = wd; g.fillRect(210, 0, 28, 236);
+  return c;
+}
+function texSteel(base = '#b9bec4') { // шлифованная нержавейка для лифта
+  const S = 256; const [c, g] = cnv(S); g.fillStyle = base; g.fillRect(0, 0, S, S);
+  for (let i = 0; i < 600; i++) { const y = rand(0, S); g.fillStyle = Math.random() < .6 ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.05)'; g.fillRect(0, y, S, rand(.5, 1.5)); }
+  return c;
+}
+function texMarble(base = '#ecebe7', vein = 'rgba(120,115,110,.35)', tiles = 1, grout = '#cfcdc8') { // керамогранит «под мрамор», крупный формат
+  const S = 512; const [c, g] = cnv(S); g.fillStyle = base; g.fillRect(0, 0, S, S); grain(g, S, S, 4000, .03);
+  g.strokeStyle = vein; for (let k = 0; k < 14; k++) { g.lineWidth = rand(.6, 2.4); let x = rand(0, S), y = rand(0, S); g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 14; i++) { x += rand(-40, 50); y += rand(-30, 40); g.lineTo(x, y); } g.stroke(); }
+  if (tiles > 1) { g.fillStyle = grout; const st = S / tiles; for (let i = 1; i < tiles; i++) { g.fillRect(i * st - 1, 0, 2, S); g.fillRect(0, i * st - 1, S, 2); } }
+  return c;
+}
+function texPeelUnused() { // облезлая краска и трещины для бедной школы
+  const S = 256; const [c, g] = cnv(S);
+  for (let i = 0; i < 5; i++) { const x = rand(40, 216), y = rand(40, 216); g.fillStyle = 'rgba(190,185,170,.95)'; g.beginPath(); for (let a = 0; a < 7; a += .5) { const r = rand(18, 46); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * .8); } g.closePath(); g.fill(); g.strokeStyle = 'rgba(90,80,60,.6)'; g.lineWidth = 2; g.stroke(); }
+  g.strokeStyle = 'rgba(40,35,30,.75)'; g.lineWidth = 2; for (let k = 0; k < 3; k++) { let x = rand(20, 236), y = rand(20, 236); g.beginPath(); g.moveTo(x, y); for (let i = 0; i < 8; i++) { x += rand(-25, 25); y += rand(5, 25); g.lineTo(x, y); } g.stroke(); }
+  return c;
+}
+function schoolCheap(on) { const P = poorSchool; if (!P || P.on === on) return; P.on = on; P.wm.map = on ? P.white : P.wmMap; P.wm.needsUpdate = true; P.wains.material = on ? P.wainsW : P.wainsM; for (const [m, a, b] of P.tint) m.color.copy(on ? b : a); }
+function aptBuild() {
+  const doors0 = roomDoors.length;
+  const paint = (a, b = a) => texMat(texWallpaper(a, b, 'paint'), .8);
+  const wKit = paint('#efeee9'), wLiv = paint('#e7e5e0'), wPar = paint('#e6dfd4'), wKid = paint('#dbe7ee'), wCor = paint('#f5f4f0'), wStudy = paint('#e3e6e1');
+  const wBath = texMat(texTiles('#d9d9d6', '#cfcfcb', 2, '#bdbdb8', 2), 1.2, { roughness: .2 });
+  const aPod = texMat(texWallpaper('#f5f5f2', '#f5f5f2', 'paint'), .8), stoneG = texMat(texMarble('#cfccc6', 'rgba(90,85,80,.3)'), 1.2, { roughness: .4 }), aLift = texMat(texSteel('#c4c9ce'), 1.0, { roughness: .4, metalness: .1, emissive: 0x6a6e72, emissiveIntensity: .55 }), steelD = texMat(texSteel('#dfe2e5'), .6, { roughness: .35, metalness: .1, emissive: 0x3a3c3e, emissiveIntensity: .4 }), steelF = std('#c4c8cc', .3, { metalness: .1 });
+  const oak = floorMat(texPlanks('#c29a6b', 6, 1024), 1.6, .45), tileF = floorMat(texTiles('#5a5c60', '#4e5054', 2, '#3a3c40', 2), 1.2, .3), podFloor = floorMat(texMarble('#d9d6d0', 'rgba(90,85,80,.35)', 2, '#bcb8b0'), 2.4, .12);
+  const corF = floorMat(texMarble('#e9e6e0', 'rgba(120,110,100,.3)', 2, '#d6d2ca'), 2.4, .15), blackM = std('#1a1a1c', .35, { metalness: .6 }), walnut = texMat(texPlanks('#6a4428', 3, 256), .7, { roughness: .4 });
+  const lineLed = (x1, z1, x2, z2) => B(scene, Math.max(.05, Math.abs(x2 - x1)), .02, Math.max(.05, Math.abs(z2 - z1)), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4e0, emissiveIntensity: 2.4 }), (x1 + x2) / 2, H - .07, (z1 + z2) / 2, { cast: false });
+  const slats = (x1, z1, x2, z2, h = H, y = 0) => { const n = Math.round(Math.hypot(x2 - x1, z2 - z1) / .11); for (let i = 0; i <= n; i++) { const t = i / n; B(scene, x1 === x2 ? .04 : .045, h, x1 === x2 ? .045 : .04, walnut, lerp(x1, x2, t), y, lerp(z1, z2, t), { cast: false }); } };
+  const doorMat = texMat(texPlanks('#c8a27a', 2, 256), .9, { roughness: .5 });
+  const white = std('#f4f4f2', .25), black = std('#1c1c1e', .35), grey = texMat(texFabric('#7d7f84'), .3), greyD = texMat(texFabric('#55575c'), .3), oakM = texMat(texPlanks('#b8895a', 4, 256), .6, { roughness: .5 });
+  const led = (col) => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.2 });
+  const curtG = curtMat(texCurtain('#8a8c90', '#7e8084'), .6), tulle = new THREE.MeshPhysicalMaterial({ map: TX(texCurtain('#f6f6f2'), 2), transparent: true, opacity: .5, side: THREE.DoubleSide, roughness: .9, depthWrite: false });
+  const aw = (dir, c, a1, a2, mA, mB, ops = []) => { const T2 = dir === 'h' ? [AZ, AX] : [AX, AZ]; buildWall(dir, T2[0](c), T2[1](a1), T2[1](a2), mA, mB, ops.map(o => ({ ...o, a: T2[1](o.a), b: T2[1](o.b) }))); };
+  const dr = (a, b, side, inSign) => ({ a, b, bottom: 0, top: 2.1, type: 'door', leaf: { side, inSign, mat: doorMat }, switchSide: 1 });
+  const rugAt = (x, z, w, d, c1, c2, c3) => { const r = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: TX(texRug(c1, c2, c3)), roughness: 1 })); r.rotation.x = -Math.PI / 2; r.position.set(AX(x), .006, AZ(z)); r.receiveShadow = true; scene.add(r); return r; };
+  const spots = (pts) => { for (const [x, z] of pts) Cyl(scene, .06, .06, .012, M.emissiveWarm, AX(x), H - .012, AZ(z), 14, { cast: false }); };
+  // полы, потолки
+  floorRect(AX(0), AZ(0), AX(12.6), AZ(4.6), oak); floorRect(AX(0), AZ(4.6), AX(3), AZ(9), oak); floorRect(AX(3), AZ(4.6), AX(9.4), AZ(6.2), corF); floorRect(AX(6.4), AZ(6.2), AX(9.4), AZ(9), corF); floorRect(AX(9.4), AZ(4.6), AX(12.6), AZ(9), oak); floorRect(AX(3), AZ(6.2), AX(6.4), AZ(9), tileF);
+  floorRect(AX(3.8), AZ(9), AX(11.2), AZ(12.4), podFloor); floorRect(AX(3.8), AZ(23.6), AX(11.2), AZ(32.4), podFloor);
+  B(scene, 13.2, .12, 13.8, M.ceiling, AX(6.3), H, AZ(6.6), { cast: false }); B(scene, 7.6, .12, 9, M.ceiling, AX(7.5), H, AZ(28), { cast: false });
+  // наружные стены
+  const hideRef = {};
+  aw('h', 0, -.08, 4, WP.outside, wKit, [{ a: 1.3, b: 2.7, bottom: .85, top: 2.3, type: 'window', inSign: 1, curtain: tulle }]);
+  aw('h', 0, 4, 8.4, WP.outside, wLiv, [{ a: 5.4, b: 7.0, bottom: .5, top: 2.4, type: 'window', inSign: 1, curtain: curtG, long: true, radiator: false, hideRef }]);
+  aw('h', 0, 8.4, 12.68, WP.outside, wPar, [{ a: 9.8, b: 11.2, bottom: .85, top: 2.3, type: 'window', inSign: 1, curtain: curtG }]);
+  aw('v', 0, 0, 4.6, WP.outside, wKit); aw('v', 0, 4.6, 9, WP.outside, wStudy, [{ a: 6.4, b: 7.8, bottom: .85, top: 2.3, type: 'window', inSign: 1, curtain: tulle }]);
+  aw('v', 12.6, 0, 4.6, wPar, WP.outside); aw('v', 12.6, 4.6, 9, wKid, WP.outside, [{ a: 6.0, b: 7.4, bottom: .85, top: 2.3, type: 'window', inSign: -1, curtain: tulle }]);
+  aw('h', 9, -.08, 3, wStudy, WP.outside); aw('h', 9, 3, 5.4, wBath, aPod); aw('h', 9, 5.4, 6.4, wBath, aPod);
+  aw('h', 9, 6.4, 9.4, wCor, aPod, [{ a: 7.0, b: 7.9, bottom: 0, top: 2.1, type: 'door' }]); aw('h', 9, 9.4, 12.68, wKid, aPod);
+  // внутренние стены
+  aw('h', 4.6, 0, 3, wKit, wStudy); aw('h', 4.6, 3, 4, wKit, wCor, [dr(3.05, 3.95, 1, 1)]);
+  aw('h', 4.6, 4, 8.4, wLiv, wCor, [dr(4.3, 5.2, -1, -1)]); aw('h', 4.6, 8.4, 9.4, wPar, wCor, [dr(8.45, 9.35, 1, -1)]); aw('h', 4.6, 9.4, 12.6, wPar, wKid);
+  aw('v', 4, 0, 4.6, wKit, wLiv); aw('v', 8.4, 0, 4.6, wLiv, wPar);
+  aw('h', 6.2, 3, 5.4, wCor, wBath, [dr(4.3, 5.1, -1, 1)]); aw('h', 6.2, 5.4, 6.4, wCor, wBath, [dr(5.5, 6.3, -1, 1)]);
+  aw('v', 3, 4.6, 6.2, wStudy, wCor, [dr(4.75, 5.65, 1, -1)]); aw('v', 3, 6.2, 9, wStudy, wBath); aw('v', 5.4, 6.2, 9, wBath, wBath); aw('v', 6.4, 6.2, 9, wBath, wCor);
+  aw('v', 9.4, 4.6, 9, wCor, wKid, [dr(4.75, 5.65, -1, 1)]);
+  // ---- лестничная площадка 9 этажа и холл 1 этажа, лифт ----
+  for (const dz of [0, 20]) {
+    const z0 = dz ? 23.9 : 9, z1 = 12 + dz;
+    aw('h', z1, 3.82, 11.18, aPod, aLift, [{ a: LX - .5, b: LX + .5, bottom: 0, top: 2.1 }]);
+    aw('v', 3.9, z0, z1, WP.outside, aPod, dz ? [] : [{ a: 10.0, b: 11.2, bottom: 1.0, top: 2.1, type: 'window', inSign: 1, radiator: false }]);
+    aw('v', 11.1, z0, z1, aPod, WP.outside);
+    const cz = AZ(z1 + .08), X = AX(LX);
+    B(scene, .1, 2.25, 1.3, aLift, X - .62, 0, cz + .62); B(scene, .1, 2.25, 1.3, aLift, X + .62, 0, cz + .62); B(scene, 1.34, 2.25, .1, aLift, X, 0, cz + 1.27);
+    B(scene, 1.2, .02, 1.2, texMat(texMarble('#3a3a3c', 'rgba(200,200,200,.25)'), 1.2, { roughness: .2 }), X, 0, cz + .6, { cast: false }); B(scene, 1.34, .08, 1.34, aLift, X, 2.22, cz + .62); B(scene, .9, .02, .9, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff6e8, emissiveIntensity: 1.8 }), X, 2.2, cz + .62, { cast: false });
+    { const mr = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 1.2), std('#d8e6ee', .05, { metalness: .2, emissive: 0x6a7a86, emissiveIntensity: .5 })); mr.position.set(X, 1.45, cz + 1.21); mr.rotation.y = Math.PI; scene.add(mr); }
+    rod(scene, X - .5, .9, cz + 1.16, X + .5, .9, cz + 1.16, .018, M.chrome); rod(scene, X - .52, .9, cz + .2, X - .52, .9, cz + 1.1, .018, M.chrome);
+    addCollider(X - .7, X - .55, cz, cz + 1.3, 0, H, 'wall'); addCollider(X + .55, X + .7, cz, cz + 1.3, 0, H, 'wall'); addCollider(X - .7, X + .7, cz + 1.2, cz + 1.35, 0, H, 'wall');
+    const dm = steelD, l = B(scene, .52, 2.1, .05, dm, X - .25, 0, AZ(z1)), r = B(scene, .52, 2.1, .05, dm, X + .25, 0, AZ(z1));
+    occluders.push(l, r); const col = addCollider(X - .5, X + .5, AZ(z1) - .08, AZ(z1) + .08, 0, H, 'door');
+    const d = { l, r, col, k: 0, want: 0, lx: X - .25, rx: X + .25 }; if (dz) LIFT.d1 = d; else LIFT.d9 = d;
+    const fm = steelF; B(scene, 1.36, .15, .07, fm, X, 2.1, AZ(z1) - .1); for (const s of [-1, 1]) B(scene, .14, 2.1, .07, fm, X + s * .61, 0, AZ(z1) - .1); B(scene, .01, 2.08, .052, std('#555', .4), X, .01, AZ(z1) - .01, { cast: false });
+    const [c, g] = cnv(128, 64); g.fillStyle = '#100808'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#ff4a2a'; g.font = 'bold 50px monospace'; g.textAlign = 'center'; g.fillText(dz ? '1' : '9', 64, 50);
+    Plane(scene, .26, .13, new THREE.MeshBasicMaterial({ map: TX(c) }), X, 2.33, AZ(z1) - .09, Math.PI);
+    for (const zz of dz ? [25, 27, 29, 31] : [9.7, 10.7, 11.5]) lineLed(AX(5.0), AZ(zz), AX(10.0), AZ(zz));
+    B(scene, 7.3, .1, .1, std('#d8d6d0', .5), AX(7.5), 0, AZ(z0) + .06, { cast: false }); pointLight(AX(7.5), 2.5, AZ(dz ? 28 : 10.5), 0xfff6ea, 2.5, 9);
+  }
+  liftDispCv = cnv(128, 64); liftDispTex = TX(liftDispCv[0]); drawLiftDisp('9');
+  for (const dz of [0, 20]) Plane(scene, .24, .12, new THREE.MeshBasicMaterial({ map: liftDispTex }), AX(LX), 2.05, AZ(12.12 + dz), 0);
+  const [pc, pg] = cnv(128, 256); pg.fillStyle = '#b8bcc0'; pg.fillRect(0, 0, 128, 256); grain(pg, 128, 256, 800, .06);
+  pg.fillStyle = '#222'; pg.font = 'bold 18px sans-serif'; pg.textAlign = 'center'; pg.fillText('ЭТАЖ', 64, 40);
+  pg.fillStyle = '#e8e2d2'; pg.beginPath(); pg.arc(64, 120, 38, 0, 7); pg.fill(); pg.strokeStyle = '#555'; pg.lineWidth = 6; pg.stroke();
+  pg.fillStyle = '#1a1a1a'; pg.font = 'bold 54px sans-serif'; pg.fillText('1', 64, 139); pg.fillStyle = '#d23b2f'; pg.beginPath(); pg.arc(64, 210, 16, 0, 7); pg.fill(); pg.fillStyle = '#fff'; pg.font = 'bold 12px sans-serif'; pg.fillText('СТОП', 64, 214);
+  const pmat = new THREE.MeshStandardMaterial({ map: TX(pc), roughness: .4, metalness: .3 });
+  const panel9 = Plane(scene, .14, .28, pmat, AX(LX + .56), 1.25, AZ(12.45), -Math.PI / 2); Plane(scene, .14, .28, pmat, AX(LX + .56), 1.25, AZ(32.45), -Math.PI / 2);
+  addInteract(panel9, { label: () => LIFT.st === 'open' ? '<b>E</b> — нажать «1» (первый этаж)' : '', act: () => {
+    if (LIFT.st !== 'open') return; if (player.z < AZ(12.25)) { toast('Сначала зайди в лифт!'); return; }
+    LIFT.st = 'closing'; LIFT.t = 0; LIFT.d9.want = 0; game.liftBox = [AX(LX - .28), AX(LX + .28), AZ(12.42), AZ(12.95)]; sTone({ f: 880, dur: .12, gain: .12 }); toast('Двери закрываются...'); updateObjectives();
+  } });
+  const cb = new THREE.Group(); B(cb, .11, .22, .02, steelF, 0, 0, 0); for (const [y, up] of [[.15, 1], [.07, 0]]) { Cyl(cb, .026, .026, .02, std('#e8e8e8', .3, { metalness: .5 }), 0, y, .015, 20, { rx: Math.PI / 2 }).position.set(0, y, .015); const t = new THREE.Mesh(new THREE.ConeGeometry(.012, .018, 3), new THREE.MeshStandardMaterial({ color: 0x3aa0ff, emissive: 0x3aa0ff, emissiveIntensity: 1.5 })); t.position.set(0, y, .027); t.rotation.z = up ? 0 : Math.PI; cb.add(t); }
+  cb.position.set(AX(LX + .8), 1.05, AZ(12) - .1); cb.rotation.y = Math.PI; scene.add(cb);
+  addInteract(cb, { label: () => LIFT.st === 'closed' ? '<b>E</b> — вызвать лифт' : LIFT.st === 'coming' ? 'Лифт едет...' : '', act: () => {
+    if (LIFT.st !== 'closed') return; LIFT.st = 'coming'; LIFT.t = 0; sTone({ f: 660, dur: .1, gain: .12 }); toast('Лифт вызван! Он едет... 🛗'); updateObjectives();
+  } });
+  // входная дверь квартиры (новая, металлическая, на площадку)
+  aptDoor = new THREE.Group(); aptDoor.position.set(AX(7.9), 0, AZ(9) + .09); scene.add(aptDoor);
+  B(aptDoor, .88, 2.06, .07, std('#8a5f42', .5), -.45, .01, 0); B(aptDoor, .7, 1.8, .01, std('#9a6e4e', .6), -.45, .14, -.04, { cast: false });
+  B(aptDoor, .03, .25, .04, M.chrome, -.8, .95, .06); B(aptDoor, .03, .25, .04, M.chrome, -.8, .95, -.06); Cyl(aptDoor, .012, .012, .02, M.chrome, -.45, 1.55, .04, 10, { rx: Math.PI / 2 }).position.set(-.45, 1.55, .04);
+  const [nc, ng] = cnv(128, 64); ng.fillStyle = '#c8ccd0'; ng.fillRect(0, 0, 128, 64); ng.fillStyle = '#222'; ng.font = 'bold 44px sans-serif'; ng.textAlign = 'center'; ng.fillText('36', 64, 48);
+  Plane(aptDoor, .12, .06, new THREE.MeshStandardMaterial({ map: TX(nc), metalness: .6, roughness: .3 }), -.45, 1.75, .04);
+  aptDoor.userData.col = addCollider(AX(7.0), AX(7.9), AZ(8.92), AZ(9.12), 0, H, 'frontdoor'); aptDoor.userData.k = 0; aptDoor.userData.open = false;
+  aptDoor.children.forEach(m => occluders.push(m));
+  addInteract(aptDoor, {
+    label: () => { if (aptDoor.userData.open) return ''; const miss = []; if (!inv.backpack) miss.push('рюкзак'); if (!inv.sneakers) miss.push('ботинки'); if (!inv.keys) miss.push('ключи'); return miss.length ? `Дверь заперта. Нужно: ${miss.join(', ')}` : '<b>E</b> — тихонько открыть дверь'; },
+    act: () => {
+      if (aptDoor.userData.open) return;
+      if (!inv.keys) { sfx.locked(); toast('Заперто на ключ! Найди ключи 🔑'); return; }
+      if (!inv.backpack || !inv.sneakers) { toast(!inv.backpack ? 'Без рюкзака далеко не уйдёшь!' : 'В тапках на улицу?! Найди ботинки!'); return; }
+      aptDoor.userData.open = true; aptDoor.userData.col.active = false; sfx.door(); makeNoise(AX(7.45), AZ(8.6), 4.5, 'door'); toast('Дверь открыта! Вызови лифт 🛗'); updateObjectives();
+    },
+  });
+  // площадка: лестница закрыта, соседи, щиток
+  const sd = new THREE.Group(); B(sd, .95, 2.05, .05, std('#f2f2ee', .4), 0, 0, 0); B(sd, .1, .04, .04, M.metal, .35, 1.0, .04);
+  const [sc, sg] = cnv(256, 96); sg.fillStyle = '#1a1a1c'; sg.fillRect(0, 0, 256, 96); sg.fillStyle = '#fff'; sg.font = 'bold 24px sans-serif'; sg.textAlign = 'center'; sg.fillText('ЛЕСТНИЦА ЗАКРЫТА', 128, 40); sg.fillStyle = '#e0b060'; sg.fillText('идёт отделка', 128, 76);
+  Plane(sd, .4, .15, new THREE.MeshBasicMaterial({ map: TX(sc) }), 0, 1.55, .03); sd.position.set(AX(4.9), 0, AZ(12) - .1); sd.rotation.y = Math.PI; scene.add(sd);
+  addInteract(sd, { label: () => 'Лестница закрыта — идёт отделка. Только лифт!', act: () => sfx.locked() });
+  const nb = (x, z, ry, num) => { const g = new THREE.Group(); B(g, .9, 2.05, .05, std(num === '37' ? '#8a5f42' : '#7a5640', .5), 0, 0, 0); B(g, .12, .03, .05, M.chrome, .32, 1.0, .04); Sph(g, .012, M.chrome, 0, 1.55, .03); const [c2, g2] = cnv(64, 32); g2.fillStyle = '#1a1a1c'; g2.fillRect(0, 0, 64, 32); g2.fillStyle = '#e0c080'; g2.font = 'bold 24px serif'; g2.textAlign = 'center'; g2.fillText(num, 32, 25); Plane(g, .1, .05, new THREE.MeshBasicMaterial({ map: TX(c2) }), 0, 1.7, .03); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); };
+  nb(AX(11.1) - .1, AZ(10.4), -Math.PI / 2, '37'); nb(AX(6.6), AZ(12) - .1, Math.PI, '35');
+  B(scene, .6, .4, .02, texMat(texFabric('#3a3a3a'), .2), AX(7.45), 0, AZ(9.5), { rx: -Math.PI / 2, cast: false });
+  place(makePlant(1.4), AX(4.3), AZ(9.45), 0); place(makePlant(1.2), AX(10.7), AZ(11.6), 0);
+  // холл 1 этажа
+  aw('h', 23.9, 3.82, 11.18, WP.outside, aPod, [{ a: 7.0, b: 8.0, bottom: 0, top: 2.1, type: 'door' }]);
+  { const mb = new THREE.Group(), bm = std('#9aa0a6', .4); for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { B(mb, .3, .26, .2, bm, -.6 + j * .31, i * .27, 0); B(mb, .12, .012, .01, blackM, -.6 + j * .31, i * .27 + .2, .105, { cast: false }); } place(mb, AX(10.9), AZ(27), R_E, { y: .9 }); }
+  for (let i = 0; i < 8; i++) B(scene, 1.3, .17 * (i + 1), .4, stoneG, AX(4.65), 0, AZ(26.2 + i * .4)); addCollider(AX(3.95), AX(5.35), AZ(26), AZ(29.4), 0, H, 'wall');
+  B(scene, .02, .9, 3.4, M.glass, AX(5.36), .9, AZ(27.7), { cast: false }); rod(scene, AX(5.36), 1.0, AZ(26), AX(5.36), 2.36, AZ(29.4), .02, blackM);
+  { const [c, g] = cnv(512, 128); g.fillStyle = '#1a1a1c'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#e0c080'; g.font = 'bold 50px Georgia, serif'; g.textAlign = 'center'; g.fillText('НОВЫЕ ГОРИЗОНТЫ', 256, 80); Plane(scene, 2.2, .55, new THREE.MeshStandardMaterial({ map: TX(c), roughness: .4 }), AX(11.05), 1.95, AZ(26.6), -Math.PI / 2); }
+  place(makeSofa(1.8, .85, texMat(texFabric('#c8bfb0'), .3), texMat(texFabric('#a89f90'), .3), [std('#3a4a5a', .9)]), AX(10.75), AZ(26.2), R_E); place(makePlant(1.5), AX(10.7), AZ(24.4), 0); place(makePlant(1.3), AX(6.3), AZ(31.6), 0);
+  aptExit = new THREE.Group(); aptExit.position.set(AX(8.0), 0, AZ(23.9) - .09); scene.add(aptExit);
+  B(aptExit, .98, 2.06, .02, M.glass, -.5, .01, 0, { cast: false }); for (const [w, h, x, y] of [[.98, .06, -.5, 2.01], [.98, .06, -.5, .01], [.06, 2.06, -.04, .01], [.06, 2.06, -.96, .01]]) B(aptExit, w, h, .06, blackM, x, y, 0); B(aptExit, .03, 1.2, .05, M.chrome, -.85, .5, .06); B(aptExit, .03, 1.2, .05, M.chrome, -.85, .5, -.06);
+  B(scene, .12, .18, .05, std('#222', .4), AX(8.25), 1.25, AZ(23.9) + .1);
+  addCollider(AX(7.0), AX(8.0), AZ(23.8), AZ(24.0), 0, H, 'frontdoor');
+  addInteract(aptExit, { label: () => '<b>E</b> — открыть дверь подъезда и выбежать во двор!', act: () => aptWin() });
+  // ---- двор и фасад многоэтажки (видно в ролике и из двери подъезда) ----
+  const fac = texMat(texFacade(), 2.8, { roughness: .9 }), fz = AZ(23.9) - .19, conc = std('#a8a6a0', .9);
+  B(scene, 17, 27, .2, fac, AX(-1.5), 0, fz); B(scene, 17, 27, .2, fac, AX(16.5), 0, fz); B(scene, 1.0, 24.85, .2, fac, AX(7.5), 2.15, fz);
+  B(scene, 3.2, .05, 1.6, M.glass, AX(7.5), 2.5, AZ(23.9) - .9, { cast: false }); B(scene, 3.2, .1, .08, blackM, AX(7.5), 2.48, AZ(23.9) - 1.7); for (const s of [-1, 1]) B(scene, .08, .1, 1.6, blackM, AX(7.5 + s * 1.56), 2.48, AZ(23.9) - .9);
+  B(scene, 1.0, 2.15, .04, M.glass, AX(6.0), 0, fz - .1, { cast: false }); B(scene, 1.0, 2.15, .04, M.glass, AX(9.0), 0, fz - .1, { cast: false }); for (const x of [5.5, 6.5, 8.5, 9.5]) B(scene, .06, 2.15, .08, blackM, AX(x), 0, fz - .1);
+  B(scene, 2.2, .12, 1.2, conc, AX(7.5), -.12, AZ(23.9) - .7, { cast: false });
+  { const [c, g] = cnv(256, 64); g.fillStyle = '#1a1a1c'; g.fillRect(0, 0, 256, 64); g.fillStyle = '#e0c080'; g.font = 'bold 26px Georgia, serif'; g.textAlign = 'center'; g.fillText('ЖК «НОВЫЕ ГОРИЗОНТЫ» · 1', 128, 42); Plane(scene, 1.2, .3, new THREE.MeshBasicMaterial({ map: TX(c) }), AX(7.5), 2.25, fz - .11, Math.PI); }
+  B(scene, .2, .12, .12, M.emissiveWarm, AX(7.5), 2.3, AZ(23.9) - .3, { cast: false });
+  const bench = (x, z, ry) => { const bn = new THREE.Group(); for (let i = 0; i < 6; i++) B(bn, 1.8, .04, .06, walnut, 0, .42, -.18 + i * .07); B(bn, 1.6, .4, .3, conc, 0, 0, 0); place(bn, AX(x), AZ(z), ry); };
+  bench(4.6, 22.6, Math.PI); bench(10.4, 22.6, Math.PI); bench(3.2, 17.5, Math.PI / 2); bench(11.8, 17.5, -Math.PI / 2);
+  for (const [x, z] of [[5.4, 20.5], [9.6, 20.5], [5.4, 15.5], [9.6, 15.5]]) { rod(scene, AX(x), -.12, AZ(z), AX(x), 3.4, AZ(z), .04, blackM, 8); B(scene, .5, .06, .14, blackM, AX(x), 3.4, AZ(z)); B(scene, .44, .02, .1, M.emissiveWarm, AX(x), 3.38, AZ(z), { cast: false }); }
+  for (const [x, z] of [[1.0, 19.5], [14.0, 19.5]]) { B(scene, 2.4, .45, 2.4, conc, AX(x), -.12, AZ(z)); addCollider(AX(x - 1.2), AX(x + 1.2), AZ(z - 1.2), AZ(z + 1.2), 0, .5); }
+  for (const [x, z, b] of [[1.0, 19.5, 1], [14.0, 19.5, 1], [-2.5, 21.5, 0], [17.5, 21.2, 0], [-4.5, 15, 1], [19, 15.5, 1]]) { const t = b ? makeBirch(1) : makeFir(1); t.position.set(AX(x), -.12, AZ(z)); scene.add(t); }
+  B(scene, 3.0, .02, 9, texMat(texTiles('#b8b4ae', '#a8a49e', 4, '#8a8680', 2), 1.0, { roughness: .9 }), AX(7.5), -.12, AZ(18.6), { cast: false }); B(scene, 12, .02, 2.2, texMat(texTiles('#b8b4ae', '#a8a49e', 4, '#8a8680', 2), 1.0, { roughness: .9 }), AX(7.5), -.12, AZ(22.7), { cast: false });
+  // вид из окон и из двери подъезда
+  const hi = new THREE.MeshBasicMaterial({ map: TX(texCityView(false)), fog: false }), lo = new THREE.MeshBasicMaterial({ map: TX(texCityView(true)), fog: false });
+  window.__aptViews = [hi, lo];
+  Plane(scene, 26, 10, hi, AX(6.3), 2.7, AZ(-2.2), 0); Plane(scene, 22, 10, hi, AX(-2.2), 2.7, AZ(5.5), Math.PI / 2); Plane(scene, 22, 10, hi, AX(14.8), 2.7, AZ(5.5), -Math.PI / 2);
+  Plane(scene, 26, 11, lo, AX(7.5), 0, AZ(19.2), 0);
+  for (const [x, z, w, d] of [[6.3, -1.1, 15, 2.2], [-1.1, 5.5, 2.2, 22], [13.7, 5.5, 2.2, 22], [1.9, 11, 3.9, 4]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ color: 0xe6ebf0, fog: false })); m.rotation.x = -Math.PI / 2; m.position.set(AX(x), .6, AZ(z)); scene.add(m); window.__aptViews.push(m.material); }
+  // ---- кухня: белые фасады без ручек, тёмная столешница, остров-стол ----
+  { const g = new THREE.Group(); B(g, .6, .82, 3.1, white, 0, .06, 0); B(g, .58, .06, 3.08, black, 0, 0, 0); B(g, .64, .04, 3.12, M.counter, .02, .88, 0);
+    for (let i = 0; i < 6; i++) B(g, .01, .74, .02, std('#cfcfcc', .3), .305, .1, -1.55 + i * .55, { cast: false });
+    B(g, .5, .006, .6, std('#0a0a0a', .05), .02, .92, -.25, { cast: false }); for (const [a, b] of [[-.12, -.4], [.12, -.4], [-.12, -.1], [.12, -.1]]) { const rr = new THREE.Mesh(new THREE.TorusGeometry(.08, .004, 6, 24), std('#444', .5)); rr.rotation.x = Math.PI / 2; rr.position.set(.02 + a, .925, b); g.add(rr); }
+    B(g, .02, .5, .58, std('#111', .05, { metalness: .3 }), .31, .25, -.25, { cast: false }); // духовка
+    B(g, .46, .1, .5, M.metal, .02, .82, .95); rod(g, -.18, .92, .95, -.18, 1.22, .95, .015, M.chrome); rod(g, -.18, 1.22, .95, .02, 1.2, .95, .013, M.chrome); // мойка
+    B(g, .36, 1.35, 3.1, white, -.12, 1.45, 0); B(g, .5, .25, .7, std('#2a2a2c', .3, { metalness: .4 }), -.05, 1.6, -.25); // шкафы и вытяжка
+    B(g, .02, .55, 3.1, texMat(texSubway('#f6f6f4'), .3, { roughness: .15 }), -.29, .92, 0, { cast: false });
+    place(g, AX(.38), AZ(2.45), 0); }
+  { const g = new THREE.Group(); B(g, .68, 2.15, .66, std('#c8ccd0', .2, { metalness: .7 }), 0, 0, 0); B(g, .03, 1.0, .04, std('#666', .3), .35, .9, -.2); B(g, .01, 2.1, .01, std('#888', .3), .345, .02, 0, { cast: false }); place(g, AX(.42), AZ(.45), 0); } // холодильник
+  { const g = new THREE.Group(), wd = std('#4a3424', .45); B(g, 1.8, .05, .9, wd, 0, .72, 0); for (const [a, b] of [[-.8, -.38], [.8, -.38], [-.8, .38], [.8, .38]]) B(g, .04, .72, .04, black, a, 0, b); place(g, AX(2.1), AZ(2.6), 0); plate(scene, AX(1.6), .78, AZ(2.4), .12); plate(scene, AX(2.6), .78, AZ(2.8), .12);
+    const ch = () => { const c = new THREE.Group(); B(c, .42, .05, .42, black, 0, .44, 0); B(c, .42, .45, .04, black, 0, .47, -.19); for (const [a, b] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) B(c, .025, .44, .025, black, a, 0, b); return c; };
+    for (const x of [1.5, 2.1, 2.7]) { place(ch(), AX(x), AZ(1.82), Math.PI); place(ch(), AX(x), AZ(3.38), 0); }
+    for (const x of [1.6, 2.6]) { rod(scene, AX(x), H, AZ(2.6), AX(x), 1.7, AZ(2.6), .006, M.black, 4); const sh = Cyl(scene, .05, .16, .2, black, AX(x), 1.5, AZ(2.6), 18, { open: true, cast: false }); sh.material.side = THREE.DoubleSide; Sph(scene, .045, M.emissiveWarm, AX(x), 1.55, AZ(2.6), 1, 1, 1, { cast: false }); } }
+  rugAt(2.1, 2.6, 2.6, 2.1, '#8a8c90', '#a8aaae', '#6e7074'); place(makePlant(1.1), AX(3.65), AZ(.45), 0);
+  spots([[1.2, 1], [1.2, 3.8], [3.4, 1], [3.4, 3.8]]);
+  // ---- гостиная: угловой диван, большой телевизор с фиолетовой подсветкой ----
+  place(makeSofa(2.4, .95, grey, greyD, [M.fabricBlue, std('#d8d0c0', .9)]), AX(4.58), AZ(1.8), R_W);
+  B(scene, .85, .42, .8, grey, AX(5.47), 0, AZ(2.6)); B(scene, .82, .14, .76, greyD, AX(5.47), .42, AZ(2.6)); addCollider(AX(5.05), AX(5.9), AZ(2.2), AZ(3.0), 0, .6);
+  Cyl(scene, .36, .36, .04, black, AX(6.1), .38, AZ(1.6), 28); Cyl(scene, .05, .05, .38, black, AX(6.1), 0, AZ(1.6), 10); addCollider(AX(5.75), AX(6.45), AZ(1.25), AZ(1.95), 0, .45);
+  B(scene, .4, .45, 1.9, black, AX(8.15), 0, AZ(1.8)); addCollider(AX(7.95), AX(8.35), AZ(.85), AZ(2.75), 0, .5);
+  B(scene, .05, .92, 1.62, M.black, AX(8.3), .9, AZ(1.8)); Plane(scene, 1.56, .86, new THREE.MeshBasicMaterial({ map: tvTex }), AX(8.27), 1.36, AZ(1.8), -Math.PI / 2);
+  const purple = led(0x8a4dff); B(scene, .02, .03, 1.7, purple, AX(8.32), .86, AZ(1.8), { cast: false }); B(scene, .02, 2.7, .05, purple, AX(8.32), 0, AZ(3.0), { cast: false }); B(scene, .02, 2.7, .05, purple, AX(8.32), 0, AZ(.6), { cast: false });
+  place(makeArmchair(std('#e8e4dc', .9), std('#f2efe8', .9)), AX(7.65), AZ(.75), -Math.PI * .75);
+  place(makePlant(1.2), AX(4.35), AZ(.4), 0); place(makePlant(1.0), AX(8.05), AZ(4.25), 0);
+  rugAt(6.2, 1.8, 2.6, 2.0, '#6e7074', '#8a8c90', '#55575c'); spots([[5, 1], [7, 1], [5, 3.6], [7, 3.6]]);
+  HIDES.aptCurtain = { map: 'apt', name: 'штора', stand: { x: AX(5.46), z: AZ(.9) }, cam: { x: AX(5.46), y: 1.3, z: AZ(.14) }, yaw: Math.PI, overlay: 'curtain', meshes: [hideRef.curtain], obj: hideRef.curtain };
+  addInteract(hideRef.curtain, { label: () => '<b>E</b> — спрятаться за шторой', act: () => hideIn(HIDES.aptCurtain) });
+  // ---- спальня родителей: большая кровать с мягким изголовьем, рейки на стене ----
+  { const g = new THREE.Group(), w = 1.8, l = 2.1; B(g, w + .1, .3, l, greyD, 0, 0, 0); B(g, w, .18, l - .1, M.mattress, 0, .3, .03); B(g, w + .04, .1, l * .62, std('#3c3e44', .9), 0, .44, l * .19);
+    for (const s of [-1, 1]) Sph(g, .3, M.pillow, s * .42, .56, -l / 2 + .3, 1.3, .32, .6); B(g, w + .3, 1.2, .12, grey, 0, 0, -l / 2 - .02); place(g, AX(11.45), AZ(2.3), R_E); }
+  for (let i = 0; i < 22; i++) B(scene, .04, 2.7, .07, oakM, AX(12.5), 0, AZ(.7 + i * .15), { cast: false });
+  for (const z of [.95, 3.65]) { place(makeNightstand(.45, .5, .4, oakM), AX(12.25), AZ(z), R_E); place(makeBedsideLamp(true), AX(12.25), AZ(z), 0, { y: .5, collide: false }); }
+  { const g = new THREE.Group(); B(g, 1.2, .8, .45, white, 0, 0, 0); for (let i = 0; i < 3; i++) B(g, 1.16, .005, .01, std('#bbb', .3), 0, .27 + i * .26, .226, { cast: false }); place(g, AX(10.6), AZ(4.33), R_S); }
+  { const wr = makeWardrobe(1.6, 2.3, .6, white); place(wr.g, AX(8.8), AZ(1.8), R_W);
+    HIDES.aptParWr = { map: 'apt', name: 'шкаф родителей', stand: { x: AX(9.65), z: AZ(1.8) }, cam: { x: AX(8.75), y: 1.4, z: AZ(1.8) }, yaw: -Math.PI / 2, overlay: 'wardrobe', meshes: [], doors: wr.doors, obj: wr.g }; addWardrobe(HIDES.aptParWr); }
+  rugAt(11.0, 2.3, 2.6, 3.0, '#8a8c90', '#a8aaae', '#6e7074'); place(makePlant(1.0), AX(12.25), AZ(4.25), 0); spots([[9.6, 1], [9.6, 3.6], [11, 1], [11, 3.6]]);
+  // ---- коридор как в новом ЖК: рейки из ореха, линейный свет, картина с подсветкой, бра ----
+  lineLed(AX(3.3), AZ(5.4), AX(9.1), AZ(5.4)); lineLed(AX(7.45), AZ(6.5), AX(7.45), AZ(8.7));
+  B(scene, 6.4, .1, .12, blackM, AX(6.2), 0, AZ(6.14), { cast: false }); B(scene, 6.4, .1, .12, blackM, AX(6.2), 0, AZ(4.66), { cast: false }); // чёрный теневой плинтус
+  { const [c, g] = cnv(256, 160); const gr = g.createLinearGradient(0, 0, 256, 160); gr.addColorStop(0, '#d8c8b0'); gr.addColorStop(1, '#8a6a4a'); g.fillStyle = gr; g.fillRect(0, 0, 256, 160); g.strokeStyle = '#2a2420'; g.lineWidth = 6; g.beginPath(); g.arc(150, 80, 46, 0, 7); g.stroke(); g.fillStyle = '#c8553a'; g.beginPath(); g.arc(90, 95, 26, 0, 7); g.fill();
+    Plane(scene, 1.0, .62, new THREE.MeshStandardMaterial({ map: TX(c), roughness: .8 }), AX(4.25), 1.55, AZ(6.11), Math.PI); B(scene, 1.0, .02, .02, new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0d8, emissiveIntensity: 2 }), AX(4.25), 1.9, AZ(6.09), { cast: false }); }
+  for (const x of [3.35, 9.05]) { B(scene, .06, .3, .06, blackM, AX(x), 1.6, AZ(4.66)); Sph(scene, .04, M.emissiveWarm, AX(x), 1.93, AZ(4.68), 1, 1, 1, { cast: false }); }
+  // ---- прихожая: шкаф-купе, зеркало, банкетка ----
+  { const wr = makeWardrobe(2.3, 2.45, .55, white); place(wr.g, AX(9.04), AZ(7.65), R_E);
+    HIDES.aptEntryWr = { map: 'apt', name: 'шкаф в прихожей', stand: { x: AX(8.3), z: AZ(7.65) }, cam: { x: AX(9.1), y: 1.4, z: AZ(7.65) }, yaw: Math.PI / 2, overlay: 'wardrobe', meshes: [], doors: wr.doors, obj: wr.g }; addWardrobe(HIDES.aptEntryWr); }
+  { const mr = new THREE.Mesh(new THREE.PlaneGeometry(.7, 1.6), std('#cfe0ea', .05, { metalness: .2, emissive: 0x6a7a86, emissiveIntensity: .5 })); mr.position.set(AX(6.49), 1.2, AZ(7.3)); mr.rotation.y = Math.PI / 2; scene.add(mr); }
+  B(scene, .35, .45, .9, oakM, AX(6.67), 0, AZ(8.35)); addCollider(AX(6.48), AX(6.86), AZ(7.9), AZ(8.8), 0, .5);
+  for (let i = 0; i < 3; i++) { Cyl(scene, .012, .012, .1, M.chrome, AX(6.5), 1.75, AZ(8.0 + i * .3), 6, { rz: Math.PI / 2 }); }
+  // ---- кабинет ----
+  place(makeTable(1.2, .6, .75, oakM, black), AX(.55), AZ(7.1), R_W); place(makeChair(black, black), AX(1.2), AZ(7.1), R_E);
+  B(scene, .5, .32, .03, black, AX(.4), .77, AZ(7.1), { ry: Math.PI / 2 });
+  place(makeBookshelf(1.2, 1.9, .32, oakM), AX(1.2), AZ(4.85), R_N);
+  { const wr = makeWardrobe(1.5, 2.2, .6, oakM); place(wr.g, AX(2.6), AZ(7.8), R_E);
+    HIDES.aptStudyWr = { map: 'apt', name: 'шкаф в кабинете', stand: { x: AX(1.8), z: AZ(7.8) }, cam: { x: AX(2.7), y: 1.4, z: AZ(7.8) }, yaw: Math.PI / 2, overlay: 'wardrobe', meshes: [], doors: wr.doors, obj: wr.g }; addWardrobe(HIDES.aptStudyWr); }
+  rugAt(1.4, 6.6, 1.8, 1.4, '#8a8c90', '#a8aaae', '#6e7074'); place(makePlant(1.0), AX(.4), AZ(5.0), 0); spots([[1.5, 5.6], [1.5, 7.8]]);
+  // ---- ванная и туалет ----
+  { const g = new THREE.Group(); B(g, .75, .56, 1.7, white, 0, 0, 0); B(g, .6, .03, 1.56, std('#dfe9ee', .1), 0, .54, 0, { cast: false }); rod(g, -.3, .56, .7, -.3, .8, .7, .015, M.chrome); place(g, AX(3.46), AZ(7.95), 0); }
+  { const cm = new THREE.MeshStandardMaterial({ map: TX(texCurtain('#e8eef0', '#cfd8dc'), 2), side: THREE.DoubleSide, roughness: .6, transparent: true, opacity: .93 });
+    const cu = wavyCurtain(1.7, 1.55, cm, 6, .04); cu.position.set(AX(3.92), 1.25, AZ(7.95)); cu.rotation.y = Math.PI / 2; scene.add(cu); rod(scene, AX(3.92), 2.03, AZ(7.1), AX(3.92), 2.03, AZ(8.9), .012, M.chrome);
+    HIDES.aptBath = { map: 'apt', name: 'ванна', stand: { x: AX(4.45), z: AZ(7.95) }, cam: { x: AX(3.45), y: 1.05, z: AZ(7.95) }, yaw: -Math.PI / 2, overlay: 'curtain', meshes: [cu], obj: cu };
+    addInteract(cu, { label: () => '<b>E</b> — спрятаться в ванне за шторкой', act: () => hideIn(HIDES.aptBath) }); }
+  { const g = new THREE.Group(); B(g, .5, .75, .8, oakM, 0, .1, 0); B(g, .44, .06, .5, white, 0, .85, 0); rod(g, -.18, .9, 0, -.18, 1.05, 0, .012, M.chrome); const mr = new THREE.Mesh(new THREE.PlaneGeometry(.7, .8), std('#cfe0ea', .05, { metalness: .2, emissive: 0x6a7a86, emissiveIntensity: .5 })); mr.position.set(-.23, 1.55, 0); mr.rotation.y = Math.PI / 2; g.add(mr); B(g, .02, .02, .7, led(0xffffff), -.22, 1.97, 0, { cast: false }); place(g, AX(5.07), AZ(7.0), Math.PI); }
+  { const g = new THREE.Group(); B(g, .6, .85, .55, white, 0, 0, 0); Cyl(g, .19, .19, .02, std('#8ab0c8', .1, { transparent: true, opacity: .8 }), 0, .45, .28, 24, { rx: Math.PI / 2 }).position.set(0, .45, .28); place(g, AX(5.0), AZ(8.55), -Math.PI / 2); }
+  { const g = new THREE.Group(); B(g, .38, .4, .5, white, 0, 0, .05); Cyl(g, .2, .17, .05, white, 0, .4, .05, 20); B(g, .4, .7, .18, white, 0, 0, -.2); place(g, AX(5.9), AZ(8.65), Math.PI); }
+  spots([[4.4, 7.6], [5.9, 7.4]]);
+  // ---- детская: современная, с игровым компьютером и подсветкой ----
+  { const g = new THREE.Group(), w = .95, l = 1.95; B(g, w, .3, l, white, 0, 0, 0); B(g, w - .06, .16, l - .06, M.mattress, 0, .3, 0); B(g, w - .02, .08, l * .7, blanketStars, 0, .44, l * .14); Sph(g, .3, M.pillow, 0, .5, -l / 2 + .25, 1.2, .3, .6); B(g, w, .8, .06, std('#3a5a8a', .8), 0, 0, -l / 2); B(g, w + .02, .02, l + .02, led(0x3aa0ff), 0, .03, 0, { cast: false }); place(g, AX(11.55), AZ(8.45), R_E); }
+  place(makeTable(1.4, .65, .75, black), AX(12.07), AZ(6.7), R_E); B(scene, .04, .42, .75, M.black, AX(12.28), .95, AZ(6.7));
+  { const [c, g] = cnv(256, 144); const gr = g.createLinearGradient(0, 0, 0, 144); gr.addColorStop(0, '#1a1040'); gr.addColorStop(1, '#3a1a5a'); g.fillStyle = gr; g.fillRect(0, 0, 256, 144); g.fillStyle = '#3ad06a'; g.fillRect(0, 110, 256, 34); g.fillStyle = '#ffd23a'; g.font = 'bold 18px sans-serif'; g.textAlign = 'center'; g.fillText('ПОБЕГ ОТ БРОНИСЛАВА', 128, 40); g.fillStyle = '#f08a2a'; g.fillRect(110, 80, 20, 30); Plane(scene, .7, .38, new THREE.MeshBasicMaterial({ map: TX(c) }), AX(12.25), 1.16, AZ(6.7), -Math.PI / 2); }
+  B(scene, .45, .45, .2, black, AX(12.25), 0, AZ(7.6)); for (const [i, cl] of [[0, 0xff3a6a], [1, 0x3aff8a], [2, 0x3a8aff]]) B(scene, .01, .3, .02, led(cl), AX(12.02), .08, AZ(7.53 + i * .05), { cast: false });
+  { const c = makeChair(std('#c0392b', .6), black); place(c, AX(11.3), AZ(6.7), R_W); }
+  { const wr = makeWardrobe(1.2, 2.1, .55, white); place(wr.g, AX(11.2), AZ(4.95), R_N);
+    HIDES.aptKidWr = { map: 'apt', name: 'шкаф', stand: { x: AX(11.2), z: AZ(5.8) }, cam: { x: AX(11.2), y: 1.3, z: AZ(4.85) }, yaw: Math.PI, overlay: 'wardrobe', meshes: [], doors: wr.doors, obj: wr.g }; addWardrobe(HIDES.aptKidWr); }
+  place(makeBookshelf(1.2, 1.6, .3, white), AX(9.6), AZ(7.3), R_W);
+  Sph(scene, .4, std('#f2c12e', .9), AX(9.95), .3, AZ(8.45), 1, .7, 1); addCollider(AX(9.6), AX(10.3), AZ(8.1), AZ(8.8), 0, .6);
+  { const r = new THREE.Mesh(new THREE.CircleGeometry(.9, 40), new THREE.MeshStandardMaterial({ map: TX(texRoundRug()), roughness: 1 })); r.rotation.x = -Math.PI / 2; r.position.set(AX(10.9), .006, AZ(6.6)); scene.add(r); }
+  for (const [x, z, w, d] of [[11, 4.72, 3.0, .03], [11, 8.92, 3.0, .03], [9.48, 6.8, .03, 4.2], [12.52, 6.8, .03, 4.2]]) B(scene, w, .03, d, led(0x6a4dff), AX(x), H - .05, AZ(z), { cast: false });
+  wallItem(makeFrame(.5, .7, canvasPoster('rocket')), AX(11.4), 1.75, AZ(8.9), R_S);
+  spots([[10.4, 5.6], [11.8, 5.6], [10.4, 7.8], [11.8, 7.8]]);
+  for (const k of ['aptKidWr', 'aptBath', 'aptParWr', 'aptCurtain', 'aptEntryWr', 'aptStudyWr']) { const h = HIDES[k]; h.id = k; h.faceYaw = Math.atan2(h.cam.x - h.stand.x, h.cam.z - h.stand.z); }
+  for (const d of roomDoors.slice(doors0)) addInteract(d.hinge, { label: () => d.target === 0 ? '<b>E</b> — открыть дверь' : '<b>E</b> — закрыть дверь', act: () => toggleRoomDoor(d, false) });
+  // ---- обычная школа (ролик этой карты): белые стены, простая мебель из ДСП и серого пластика ----
+  poorSchool = { on: false, wm: SCHOOL_MATS.wm, wmMap: SCHOOL_MATS.wm.map, white: TX(texWallpaper('#f7f7f4', '#f7f7f4', 'paint'), 1 / .8), wains: SCHOOL_MATS.wains, wainsM: SCHOOL_MATS.wains.material, wainsW: std('#e2e2de', .8), tint: [] };
+  { const seen = new Set(); scene.traverse(o => { const m = o.material; if (!m || !m.color || seen.has(m)) return; seen.add(m); if (m.color.getHexString() === '3a6ab0') poorSchool.tint.push([m, m.color.clone(), new THREE.Color('#8d9096')]); });
+    poorSchool.tint.push([M.woodLight, M.woodLight.color.clone(), new THREE.Color('#e6e2da').multiply(M.woodLight.color)], [M.woodMid, M.woodMid.color.clone(), new THREE.Color('#d8d2c4')]); }
+  // ---- навигация ----
+  const N = { aCw: [3.6, 5.4], aC1: [4.75, 5.4], aC2: [5.9, 5.4], aC3: [7.2, 5.4], aC4: [8.9, 5.4], aKd: [3.5, 4.05], aK1: [1.0, 4.05], aKw: [1.0, 2.0], aK0: [1.05, .95], aLd: [4.75, 4.05], aL1: [5.5, 3.9], aL2: [6.9, 3.6], aL3: [6.9, .9], aLS: [5.4, 1.1], aPd: [8.9, 3.95], aP1: [9.75, 3.75], aP2: [9.75, 1.0], aKdK: [10.0, 5.2], aKK: [10.6, 6.6], aB0: [4.6, 6.95], aT0: [5.9, 7.0], aE0: [7.45, 7.0], aE1: [7.45, 8.35], aS0: [2.4, 5.2], aS1: [1.6, 6.6], aLnd: [7.45, 9.7], aLift: [LX, 11.2] };
+  const E = [['aCw', 'aC1'], ['aC1', 'aC2'], ['aC2', 'aC3'], ['aC3', 'aC4'], ['aCw', 'aKd'], ['aKd', 'aK1'], ['aK1', 'aKw'], ['aKw', 'aK0'], ['aC1', 'aLd'], ['aLd', 'aL1'], ['aL1', 'aL2'], ['aL2', 'aL3'], ['aL3', 'aLS'], ['aC4', 'aPd'], ['aPd', 'aP1'], ['aP1', 'aP2'], ['aC4', 'aKdK'], ['aKdK', 'aKK'], ['aC1', 'aB0'], ['aC2', 'aT0'], ['aC3', 'aE0'], ['aE0', 'aE1'], ['aE1', 'aLnd'], ['aLnd', 'aLift'], ['aCw', 'aS0'], ['aS0', 'aS1']];
+  for (const [id, [x, z]] of Object.entries(N)) { const n = { id, x: AX(x), z: AZ(z), nb: [] }; nodeList.push(n); nodeById[id] = n; }
+  for (const [a, b] of E) { const A = nodeById[a], Bn = nodeById[b], d = Math.hypot(A.x - Bn.x, A.z - Bn.z); A.nb.push([Bn, d]); Bn.nb.push([A, d]); }
+}
+aptBuild();
+function aptTick(dt) {
+  const L = LIFT; L.t += dt;
+  for (const d of [L.d9, L.d1]) { d.k += clamp(d.want - d.k, -dt * 1.3, dt * 1.3); d.l.position.x = d.lx - d.k * .5; d.r.position.x = d.rx + d.k * .5; d.col.active = d.k < .8; }
+  const ad = aptDoor.userData; ad.k += clamp((ad.open ? 1 : 0) - ad.k, -dt * 1.2, dt * 1.2); aptDoor.rotation.y = ad.k * 1.5;
+  if (game.state !== 'playing' && game.state !== 'caught' && game.state !== 'won') return;
+  if (L.st === 'coming' && L.t > 3.2) { L.st = 'open'; L.d9.want = 1; sTone({ f: 1320, dur: .5, gain: .1 }); toast('Дзынь! Лифт приехал. Заходи и нажми «1» 🛗'); updateObjectives(); }
+  if (L.st === 'closing' && L.t > 1.2) { L.st = 'ride'; L.t = 0; }
+  if (L.st === 'ride') {
+    const fl = Math.max(1, 9 - Math.floor(L.t / .75)); if (L.fl !== fl) { L.fl = fl; drawLiftDisp(String(fl)); sTone({ f: 70, f2: 60, dur: .7, gain: .05 }); }
+    camera.position.x += Math.sin(L.t * 37) * .004; camera.position.y += Math.sin(L.t * 23) * .003;
+    if (L.t > 6.4) {
+      L.st = 'arrive'; L.t = 0; player.z += 20; camera.position.z += 20; if (game.liftBox) { game.liftBox[2] += 20; game.liftBox[3] += 20; } game.aptDown = true; L.d1.want = 1; sTone({ f: 1320, dur: .5, gain: .1 });
+      game.alarm = 0; for (const p of parents) { if (p.state === 'chase' || p.state === 'search') p.resumeTask(); p.susp = 0; }
+      toast('1 этаж! Беги к двери подъезда! 🏃'); updateObjectives();
+    }
+  }
+  if (L.st === 'arrive' && L.t > 1.3) { L.st = 'done'; game.liftBox = null; }
+}
+function aptWin() {
+  if (game.state !== 'playing') return; game.state = 'won'; game.ending = 'apt'; game.endT = 0; sfx.win();
+  ['objectives', 'status', 'bottom', 'prompt', 'toast', 'cross', 'indicators'].forEach(id => $(id).style.visibility = 'hidden');
+  speak('bron', 'Ура! Я сбежал из квартиры! Макар, Егор, я иду!', 1, 5);
+}
+function aptNextTry(p) { // поймали в квартире: обратно в детскую, вещи остаются
+  const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { f.style.transition = ''; f.style.opacity = 0; }, 350);
+  game.state = 'playing'; game.caughtBy = null; game.alarm = 0; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0;
+  Object.assign(player, { level: 0, fy: 0, vy: 0, vx: 0, vz: 0, h: 1.25, x: AX(10.6), z: AZ(6.3), yaw: Math.PI / 2, pitch: 0 }); TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
+  Object.assign(p, { x: AX(8.6), z: AZ(5.4), yaw: Math.PI / 2, sit: 0, sitTarget: 0, seat: null });
+  for (const q of parents) { Object.assign(q, { susp: 0, canSee: false, sinceSeen: 99, hideSeen: false }); if (q !== p) q.nextTask(); }
+  game.liftBox = null; if (LIFT.st !== 'closed') { LIFT.st = 'closed'; LIFT.d9.want = 0; }
+  aptDoor.userData.open = false; aptDoor.userData.col.active = true; updateObjectives();
+  p.say('А ну марш в свою комнату! И чтоб носа не высовывал!', 1);
+  toast(game.tries === 1 ? 'Тебя вернули в комнату. Осталась последняя попытка! ❤️' : `Тебя вернули в комнату. Осталось попыток: ${game.tries} ${'❤️'.repeat(game.tries)}`, 5);
+}
+function startApt() { game.map = 'apt'; startCutscene(); }
+function aptSetup() { // после ролика: расставляем всех в квартире
+  game.sit = null; game.book = false; game.decoy = false; schoolCheap(false);
+  Object.assign(player, { x: AX(10.6), z: AZ(6.3), yaw: Math.PI / 2, pitch: 0, h: 1.25, level: 0 });
+  camera.position.set(player.x, 1.25, player.z); camera.rotation.set(0, player.yaw, 0);
+  backpack.position.set(AX(10.4), 0, AZ(7.7)); sneakers.position.set(AX(6.8), 0, AZ(7.45)); sneakers.rotation.y = Math.PI / 2;
+  const ks = pick(APT_KEYS); keys.position.set(ks.x, ks.y, ks.z); keySpot.where = ks.where;
+  Object.assign(LIFT, { st: 'closed', t: 0 }); for (const d of [LIFT.d9, LIFT.d1]) { d.want = 0; d.k = 0; } drawLiftDisp('9'); aptDoor.userData.open = false; aptDoor.userData.k = 0; aptDoor.userData.col.active = true; aptExit.rotation.y = 0;
+  momPhone.visible = false; phoneToHand(); momPhone.visible = false;
+  for (const p of parents) Object.assign(p, { susp: 0, state: 'task', seat: null, sit: 0, sitTarget: 0, path: null, dest: null, cycle: 1, anim: 'idle' });
+  mom.x = AX(1.0); mom.z = AZ(2.0); mom.yaw = -Math.PI / 2; mom.nextTask(APT_TASKS_MOM.tv);
+  dad.x = AX(4.6); dad.z = AZ(1.1); dad.yaw = Math.PI / 2; dad.task = APT_TASKS_DAD.sofa; dad.lastTaskId = 'sofa'; dad.phase = 'do'; dad.timer = rand(40, 55); dad.doT = 5; dad.didSpecial = true;
+  dad.seat = { sx: AX(5.4), sz: AZ(1.1), x: AX(4.6), z: AZ(1.1) }; dad.sit = 1; dad.sitTarget = 1;
+  for (const p of parents) p.animate(0);
+  $('pauseTitle').textContent = 'ГОТОВ К ПОБЕГУ?'; $('pauseText').innerHTML = 'Карта «Квартира родителей». Мама готовит ужин, папа смотрит футбол.<br>Найди рюкзак, ботинки и ключи, тихо выйди из квартиры, спустись на лифте и выбеги из подъезда!';
+  renderer.shadowMap.needsUpdate = true;
+}
+function buildAptScript() { // тот же урок, но в бедной школе, а потом — двор, подъезд, лифт и мама
+  const base = buildScript(), cut = base.findIndex(s => s.cam && s.cam.p[0] === 15.5 && s.cam.p[2] === 21.0);
+  const school = base.slice(0, cut), on0 = school[0].on;
+  school[0] = { ...school[0], card: 'Понедельник. Школа №13', on: () => { on0(); schoolCheap(true); } };
+  const B0 = A.bron, ex = AX(7.5), door = AZ(23.9);
+  return [
+    { card: 'Родители Бронислава купили квартиру в новом элитном ЖК «Новые горизонты»...', dur: 3.2, on: () => { SETS.visible = false; } },
+    { card: '...и отдали за неё и за налоги все деньги. Поэтому Бронислав ходит в самую обычную школу.', dur: 3.6 },
+    ...school,
+    { card: 'После уроков...', dur: 1.8, on: () => { for (const k in A) A[k].hide(); SETS.visible = false; schoolCheap(false); aptExit.rotation.y = 0; } },
+    { card: '', cam: { p: [AX(13), 1.8, AZ(15.6)], l: [ex, 1.2, door] }, say: ['bron', 'Бегу домой! Мама ничего не узнает!'], dur: 5,
+      on: () => { B0.put(AX(1.5), AZ(14.6), Math.PI / 2); B0.y = -.12; },
+      up: (k) => { walk(B0, [[AX(1.5), AZ(14.6)], [AX(6.5), AZ(18.5)], [ex, AZ(22.6)], [ex, door + .5]], k, 4.2); B0.y = -.12; camera.lookAt(B0.x, .9, B0.z); if (k > .75) aptExit.rotation.y = lerp(aptExit.rotation.y, -1.3, .1); } },
+    { cam: { p: [AX(5.2), 1.6, AZ(25.2)], l: [AX(LX), 1.1, AZ(31.6)] }, say: ['bron', 'Лифт! Девятый этаж!'], dur: 3.6,
+      on: () => { aptExit.rotation.y = 0; B0.y = 0; B0.put(ex, AZ(24.4), 0); LIFT.d1.want = 1; },
+      up: (k) => walk(B0, [[ex, AZ(24.4)], [AX(LX), AZ(30.2)], [AX(LX), AZ(32.6)]], k, 1.8) },
+    { dur: 1.4, on: () => { LIFT.d1.want = 0; sTone({ f: 70, f2: 60, dur: 1.2, gain: .06 }); } },
+    { cam: { p: [AX(5.0), 1.6, AZ(10.0)], l: [AX(LX), 1.1, AZ(12)] }, dur: 4.2,
+      on: () => { B0.put(AX(LX), AZ(12.6), Math.PI); LIFT.d9.k = 0; LIFT.d9.want = 1; sTone({ f: 1320, dur: .5, gain: .1 }); },
+      up: (k) => { walk(B0, [[AX(LX), AZ(12.6)], [AX(LX), AZ(10.6)], [AX(7.45), AZ(9.7)]], k * 1.1, 1.6); if (k > .8) { aptDoor.userData.open = true; LIFT.d9.want = 0; } } },
+    { cam: { p: [AX(6.75), 1.5, AZ(8.7)], l: [AX(7.4), 1.45, AZ(6.8)] }, say: ['mom', 'Ну что, какую оценку получил? Небось, двойку?'],
+      on: () => { aptDoor.userData.open = false; B0.put(AX(7.5), AZ(8.3), Math.PI); mom.x = AX(7.4); mom.z = AZ(6.8); mom.yaw = 0; mom.anim = 'idle'; momPhone.visible = false; } },
+    { cam: { p: [AX(8.1), 1.45, AZ(6.6)], l: [AX(7.5), 1.2, AZ(8.3)] }, say: ['bron', 'Нет! Пятёрку! Смотри!'], on: () => { B0.pose = 'hold'; showPaper('five'); } },
+    { cam: { p: [AX(6.75), 1.5, AZ(8.7)], l: [AX(7.4), 1.45, AZ(6.8)] }, say: ['mom', 'А почему она написана твоим почерком?'], on: () => hidePaper() },
+    { cam: { p: [AX(8.1), 1.45, AZ(6.6)], l: [AX(7.5), 1.2, AZ(8.3)] }, say: ['bron', 'Э-э... Это учительница моей ручкой писала! У неё своя закончилась!'], on: () => { B0.pose = ''; } },
+    { cam: { p: [AX(6.75), 1.5, AZ(8.7)], l: [AX(7.4), 1.45, AZ(6.8)] }, say: ['mom', 'Ох... Мы с папой все деньги отдали за эту квартиру и налоги. Хоть ты учись хорошо!'] },
+    { dur: 2.2, on: () => { sfxRing(); phoneToHand(); momPhone.visible = true; drawPhone('talk'); mom.anim = 'phone'; } },
+    { say: ['mom', 'Алло?'] },
+    { say: ['phone', 'Здравствуйте. Ваш сын получил двойку и переписал её на пятёрку. Бритвой.'] },
+    { say: ['mom', 'Что?! Спасибо, Марья Ивановна. Сейчас я с ним разберусь.'] },
+    { cam: { p: [AX(8.1), 1.45, AZ(6.6)], l: [AX(7.4), 1.45, AZ(6.8)] }, say: ['mom', 'Бронислав! Марш в свою комнату! Будешь сидеть дома и учить уроки! Никакого двора!'], on: () => { momPhone.visible = false; mom.anim = 'idle'; } },
+    { cam: { p: [AX(9.9), 1.5, AZ(5.3)], l: [AX(11), 1.0, AZ(7.6)] }, say: ['bron', 'Ну всё... Макар и Егор ждут во дворе. Надо бежать!'], on: () => { B0.put(AX(11.0), AZ(7.2), Math.PI * .8, 0, 'hips'); mom.x = AX(1.0); mom.z = AZ(2.0); } },
+    { card: 'ПОБЕГ ИЗ КВАРТИРЫ', dur: 2.4, on: () => sfx.win() },
+  ];
+}
 
 /* ============================ АКТЁРЫ РОЛИКА ============================ */
 class Actor {
@@ -4362,7 +4954,7 @@ function buildScript() {
 }
 const CUT = { steps: [], i: 0, cam: null };
 function startCutscene() {
-  setNight(false); game.state = 'cutscene'; CUT.steps = buildScript(); CUT.i = 0; CUT.cam = null;
+  setNight(false); game.state = 'cutscene'; CUT.steps = game.map === 'apt' ? buildAptScript() : buildScript(); CUT.i = 0; CUT.cam = null;
   $('cine').classList.remove('hidden'); $('skipBtn').classList.remove('hidden'); (window.__friends || []).forEach(f => f.g.visible = false);
   camera.fov = 60; camera.updateProjectionMatrix();
 }
@@ -4389,6 +4981,7 @@ function endCutscene() {
   game.hidden = null; $('hideOverlay').className = ''; renderer.shadowMap.needsUpdate = true;
   game.state = 'ready'; $('pauseTitle').textContent = 'ГОТОВ К ПОБЕГУ?'; $('pauseText').innerHTML = 'Ты — Бронислав. Мама заперла тебя в комнате учить уроки.<br>Найди рюкзак, ботинки и ключи и выберись к друзьям!'; $('resumeBtn').textContent = 'НАЧАТЬ ПОБЕГ';
   $('pause').classList.remove('hidden');
+  if (game.map === 'apt') aptSetup();
 }
 $('skipBtn').onclick = () => { if (game.state === 'cutscene') endCutscene(); };
 addEventListener('keydown', e => { if (game.state === 'pc' && e.code === 'Escape') { e.preventDefault(); closePC(); return; } if (game.state === 'panel' && e.code === 'Escape') { e.preventDefault(); closePanel(); return; } if (game.state === 'cutscene' && (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape')) { e.preventDefault(); endCutscene(); } });
@@ -4618,7 +5211,7 @@ function bakeStatic(root, dyn) {
     if (o === root || !o.isMesh || o.isInstancedMesh || o.children.length || Array.isArray(o.material) || o.renderOrder) return;
     const m = o.material, g = o.geometry; if (m.transparent || Object.hasOwn(m, 'onBeforeCompile') || m.isShaderMaterial || m.vertexColors || !g.attributes.normal || g.attributes.position.count > 6000) return;
     if (!g.boundingSphere) g.computeBoundingSphere(); c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld); const rm = roomAt(c.x, c.z);
-    const cell = c.y < -.15 && rm !== 'outside' ? 'cel' : rm !== 'outside' && c.y < H + .1 ? rm : Math.floor(c.x / 14) + '_' + Math.floor(c.z / 14), p = plain(m);
+    const cell = (c.x > 150 ? 'A' : '') + (c.y < -.15 && rm !== 'outside' ? 'cel' : rm !== 'outside' && c.y < H + .1 ? rm : Math.floor(c.x / 14) + '_' + Math.floor(c.z / 14)), p = plain(m);
     const k = [cell, p ? `s${Math.round(m.roughness * 8)}_${Math.round(m.metalness * 5)}_${m.side}_${m.flatShading}` : m.uuid, o.castShadow, o.receiveShadow].join('|');
     if (!buckets.has(k)) buckets.set(k, []); buckets.get(k).push(o);
   };
