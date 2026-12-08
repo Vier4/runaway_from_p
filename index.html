@@ -290,6 +290,7 @@ html{overscroll-behavior:none}canvas{touch-action:none}
     <button class="map on" data-map="home"><b>🏠</b>Дом<br><small>Зимние каникулы</small></button>
     <button class="map" data-map="apt"><b>🏢</b>Квартира родителей<br><small>ЖК, 9 этаж, лифт</small></button>
     <button class="map lock" data-map="map3"><b>🗺️</b>Карта 3<br><small>🔒 скоро</small></button>
+    <button class="map lock" data-map="map4"><b>🗺️</b>Карта 4<br><small>🔒 скоро</small></button>
   </div>
   <div id="mapMsg" class="hidden"></div>
   <div><button class="btn" id="playBtn">ИГРАТЬ</button><button class="btn" id="endingsBtn" style="background:linear-gradient(#cfe6ff,#7fb8ff);box-shadow:0 5px 0 #2a5a9a">🏆 КОНЦОВКИ</button><button class="btn blue hidden" id="adminBtn"><svg class="ap-ico" aria-hidden="true"><use href="#adminLogo"/></svg>АДМИН-ПАНЕЛЬ</button></div>
@@ -2967,7 +2968,7 @@ const markMap = () => document.querySelectorAll('#maps .map').forEach(x => x.cla
 document.querySelectorAll('#maps .map').forEach(b => b.onclick = () => {
   const m = $('mapMsg');
   if (!b.classList.contains('lock')) { selMap = b.dataset.map; sessionStorage.setItem('pdr-map', selMap); markMap(); }
-  if (b.classList.contains('lock')) { m.innerHTML = '🔒 Карта пока недоступна...<br>но-о-о-о в ближайшем обновлении мы её сделаем!!!'; m.classList.remove('hidden'); clearTimeout(m._t); m._t = setTimeout(() => m.classList.add('hidden'), 3500); }
+  if (b.classList.contains('lock')) { m.innerHTML = '🔒 Карта пока недоступна...<br>но-о-о-о в ближайшем обновлении мы её сделаем!!!' + (b.dataset.map === 'map3' ? '<br><span style="font-size:14px;opacity:.85">🤫 Пасхалка: эта карта будет называться «Мерзкий отпуск»</span>' : ''); m.classList.remove('hidden'); clearTimeout(m._t); m._t = setTimeout(() => m.classList.add('hidden'), 3500); }
   else m.classList.add('hidden');
 });
 function startGame() {
