@@ -3194,7 +3194,7 @@ function loop() {
     updatePlayer(dt); for (const p of parents) p.update(dt); updateBalls(dt); updateWorld(dt); pcMusicTick(dt); updateHUD(dt);
   } else if (game.state === 'caught') {
     game.endT += dt; updateWorld(dt); const p = game.caughtBy;
-    if (game.endT > 2.3 && !game.watch) { if (--game.tries > 0) { if (game.map === 'apt') aptNextTry(p); else startChore(p); } else { game.state = 'done'; showEnd(false); } return; } // наказывают каждый раз, а в последний — сразу концовка
+    if (game.endT > 2.3 && !game.watch) { if (--game.tries > 0) { startChore(p); } else { game.state = 'done'; showEnd(false); } return; } // наказывают каждый раз, а в последний — сразу концовка
     if (game.endT > 2.3) { if (!game.pun) startPunishment(p); punishTick(dt); if (game.pun.t > game.pun.dur && $('endScreen').classList.contains('hidden')) showEnd(false); renderer.render(scene, camera); return; }
     p.animate(dt);
     // камера смотрит на родителя
@@ -3208,7 +3208,7 @@ function loop() {
   } else if (game.state === 'won') {
     game.endT += dt; updateWorld(dt); for (const p of parents) p.animate(dt);
     if (game.ending === 'apt') { // выбегает из подъезда во двор
-      aptExit.rotation.y = -1.4 * Math.min(1, game.endT * 1.2); if (game.endT > .7) camera.position.z -= dt * 1.6;
+      aptExit.rotation.y = -1.4 * Math.min(1, game.endT * 1.2); if (game.endT > .7 && camera.position.z > AZ(20.8)) camera.position.z -= dt * 1.6;
       camera.rotation.y += angDiff(camera.rotation.y, 0) * Math.min(1, dt * 3); camera.rotation.x = lerp(camera.rotation.x, 0, Math.min(1, dt * 3));
     } else if (game.ending === 'house') { // выбегает через заднюю дверь по сугробам
       const k = clamp(game.endT / 3.5, 0, 1), e = k * k * (3 - 2 * k), f = game.endFrom || { x: 12.25, z: -.6 };
@@ -3238,9 +3238,14 @@ function ensurePunishProps() {
   for (let i = 0; i < 3; i++) { Cyl(dishes, .13, .12, .15, M.metal, 19.55, .9, 3.75 + i * .02, 18); }
   for (let i = 0; i < 5; i++) mug(dishes, 19.75 - i * .05, .9, 2.6 + (i % 2) * .08, pick([M.yellow, M.blue, M.red, M.white]));
   dishes.visible = false; scene.add(dishes);
+  const aptDishes = new THREE.Group(); // гора посуды на кухне квартиры
+  for (const [z, n] of [[2.85, 11], [3.82, 8], [1.35, 7]]) for (let i = 0; i < n; i++) plate(aptDishes, AX(.42) + rand(-.015, .015), .925 + i * .016, AZ(z) + rand(-.015, .015), .11, pick([M.porcelain, M.porcelain, std('#cfe8f5', .2), std('#ffe0d0', .3)]));
+  for (let i = 0; i < 3; i++) Cyl(aptDishes, .13, .12, .15, M.metal, AX(.4), .92 + i * .02, AZ(1.68), 18);
+  for (let i = 0; i < 5; i++) mug(aptDishes, AX(.6) - (i % 2) * .05, .92, AZ(2.45) + i * .09, pick([M.yellow, M.blue, M.red, M.white]));
+  aptDishes.visible = false; scene.add(aptDishes);
   const shovel = new THREE.Group(); rod(shovel, 0, 0, 0, 0, -.9, .1, .015, M.woodLight); B(shovel, .26, .02, .3, std('#d23b2f', .5), 0, -.92, .2, { rx: -.3 });
   const snowPile = new THREE.Group(); for (let i = 0; i < 4; i++) Sph(snowPile, rand(.25, .4), snowMat, rand(-.4, .4), .1, rand(-.3, .3), 1.2, .6, 1); snowPile.position.set(11.9, -.12, 17.6); snowPile.visible = false; scene.add(snowPile);
-  return punishProps = { dishes, shovel, snowPile };
+  return punishProps = { dishes, aptDishes, shovel, snowPile };
 }
 function startPunishment(p) {
   const pr = ensurePunishProps(), m = p.kind === 'mom';
@@ -3276,18 +3281,21 @@ const CH = {
   wash: { total: 6, title: '🍽️ Перемой посуду', start: 'Будешь перемывать всю посуду! И неделю без компьютера!', done: 'Молодец! Всё блестит! А теперь — за уроки!', praise: ['Вот, уже блестит!', 'Три лучше!', 'Не отвлекайся, посуды ещё много!'] },
   snow: { total: 8, title: '❄️ Убери сугробы', start: 'Бери лопату! Чисти снег во дворе! До самой калитки!', done: 'Молодец! Весь двор чистый! А теперь — за уроки!', praise: ['Вон там ещё сугроб!', 'Давай-давай, веселее!', 'Молодец, копай дальше!'], verb: 'копать снег' },
   toys: { total: 7, title: '🧸 Собери игрушки', start: 'Опять все игрушки разбросал?! Собирай! Все до одной!', done: 'Вот, другое дело! Порядок! А теперь — за уроки!', praise: ['Вон ещё под столом!', 'Быстрее, быстрее!', 'Ещё немножко осталось!'], verb: 'убрать игрушку' },
+  dust: { total: 6, title: '🧽 Протри пыль', start: 'Пыль везде! Бери метёлку и протирай! Всю гостиную!', done: 'Вот! Всё чистенько! А теперь — за уроки!', praise: ['И на тумбочке протри!', 'Давай-давай, не ленись!', 'Почти всё!'], verb: 'протереть пыль' },
+  trash: { total: 7, title: '🗑️ Собери мусор', start: 'Кто тут фантики разбросал?! Собирай весь мусор! До последней бумажки!', done: 'Другое дело! Порядок! А теперь — за уроки!', praise: ['Вон ещё под столиком!', 'Быстрее, быстрее!', 'Ещё немножко осталось!'], verb: 'поднять мусор' },
   car: { total: 6, title: '🚗 Почисти машину', start: 'Машину всю замело! Бери щётку и чисти! Чтоб блестела!', done: 'Вот! Машина как новая! А теперь — за уроки!', praise: ['И на крыше не забудь!', 'Давай, давай, работай!', 'Почти чисто!'], verb: 'смести снег с машины' },
 };
 const chMat = (c, r = .7) => std(c, r);
 function startChore(p) {
   setNight(false); // наказание — уже утром
-  const opts = (p.kind === 'mom' ? ['wash', 'toys'] : ['snow', 'car']).filter(t => t !== (game.lastChore || {})[p.kind]), type = pick(opts); (game.lastChore = game.lastChore || {})[p.kind] = type; const wash = type === 'wash',
+  const apt = game.map === 'apt', opts = (p.kind === 'mom' ? ['wash', 'toys'] : apt ? ['dust', 'trash'] : ['snow', 'car']).filter(t => t !== (game.lastChore || {})[p.kind]), type = pick(opts); (game.lastChore = game.lastChore || {})[p.kind] = type; const wash = type === 'wash',
     pr = ensurePunishProps(), C = game.chore = { kind: p.kind, p, type, wash, n: 0, total: CH[type].total, t: 0, end: 0, parts: [], sndT: 0, root: new THREE.Group(), box: [2.5, 16.5, 14.6, 23.5] };
   for (const q of parents) { Object.assign(q, { state: 'task', anim: 'idle', sit: 0, sitTarget: 0, seat: null, curSpeed: 0, headTarget: 0, headYaw: 0, susp: 0, canSee: false, activity: q === p ? 'следит, как ты работаешь' : 'отдыхает' }); }
   game.alarm = 0; game.sit = null; game.book = false; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0; player.level = 0; player.fy = player.vy = player.vx = player.vz = 0; player.crouch = false; TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
   if (wash) {
-    pr.dishes.visible = true; mom.x = 17.9; mom.z = 2.2; mom.yaw = Math.atan2(19.0 - 17.9, 2.75 - 2.2); dad.x = 15.8; dad.z = 6.85; dad.yaw = Math.PI;
-    player.x = 19.0; player.z = 2.75; C.sx = 0; C.sy = 0; C.root.position.set(0, -.005, -.4); C.root.rotation.x = -.12; camera.add(C.root);
+    if (apt) { C.dishes = pr.aptDishes; mom.x = AX(1.5); mom.z = AZ(4.1); mom.yaw = Math.atan2(-.9, -.7); dad.x = AX(5.4); dad.z = AZ(1.1); dad.yaw = Math.PI / 2; player.x = AX(.98); player.z = AZ(3.4); C.cam = [AX(.98), 1.36, AZ(3.4), Math.PI / 2]; }
+    else { C.dishes = pr.dishes; mom.x = 17.9; mom.z = 2.2; mom.yaw = Math.atan2(19.0 - 17.9, 2.75 - 2.2); dad.x = 15.8; dad.z = 6.85; dad.yaw = Math.PI; player.x = 19.0; player.z = 2.75; C.cam = [19.02, 1.36, 2.75, -Math.PI / 2]; }
+    C.dishes.visible = true; C.sx = 0; C.sy = 0; C.root.position.set(0, -.005, -.4); C.root.rotation.x = -.12; camera.add(C.root);
     const sp = C.sponge = new THREE.Group(); B(sp, .062, .04, .014, chMat('#ffd23a', .95), 0, -.02, 0, { cast: false }); B(sp, .062, .04, .007, chMat('#3aa856', .95), 0, -.02, -.0105, { cast: false });
     for (let i = 0; i < 3; i++) Sph(sp, .011, chMat('#f1c9a0'), -.018 + i * .018, .022, .004, 1, 1.7, 1, { cast: false }); Sph(sp, .024, chMat('#f1c9a0'), 0, .05, .008, 1.3, 1, .6, { cast: false }); C.root.add(sp);
     document.documentElement.classList.add('washing'); nextPlate();
@@ -3306,14 +3314,32 @@ function startChore(p) {
       for (let i = 0; i < 4; i++) Sph(snow, rand(.13, .2), chMat('#eef4fb', .9), rand(-.14, .14), .04, rand(-.18, .18), 1.3, .7, 1.3);
     });
   } else if (type === 'toys') {
-    C.box = [.5, 6.1, .5, 4.6]; if (kidDoorTarget !== 0) closeKidDoor(); mom.x = 5.7; mom.z = 4.1; mom.yaw = -2.3; dad.x = 15.8; dad.z = 6.85; player.x = 3.2; player.z = 2.8; player.yaw = -.6; player.pitch = -.45; player.h = 1.25;
+    if (apt) { C.box = [AX(9.65), AX(12.35), AZ(4.9), AZ(8.75)]; mom.x = AX(9.85); mom.z = AZ(5.25); mom.yaw = .67; dad.x = AX(5.4); dad.z = AZ(1.1); player.x = AX(10.9); player.z = AZ(6.5); player.yaw = -2.4; }
+    else { C.box = [.5, 6.1, .5, 4.6]; if (kidDoorTarget !== 0) closeKidDoor(); mom.x = 5.7; mom.z = 4.1; mom.yaw = -2.3; dad.x = 15.8; dad.z = 6.85; player.x = 3.2; player.z = 2.8; player.yaw = -.6; }
+    player.pitch = -.45; player.h = 1.25;
     const cols = ['#e23b3b', '#2f6fd2', '#f2c12e', '#2fa84a', '#9b4fd8', '#ff8a2a', '#2fc6c6'];
-    choreSpots(C, [[2.2, 3.7], [3.5, 4.3], [4.6, 3.5], [2.7, 2.0], [4.4, 1.0], [5.6, 2.9], [1.6, 3.0]].map(([x, z]) => { const q = freePoint(x, z); return [q.x, 0, q.z]; }), 1, .55, .32, (toy, i) => {
+    choreSpots(C, (apt ? [[10.1, 6.2], [10.75, 7.3], [11.3, 5.75], [12.1, 5.55], [10.15, 7.6], [11.35, 7.65], [12.15, 7.7]].map(([x, z]) => [AX(x), AZ(z)]) : [[2.2, 3.7], [3.5, 4.3], [4.6, 3.5], [2.7, 2.0], [4.4, 1.0], [5.6, 2.9], [1.6, 3.0]]).map(([x, z]) => { const q = freePoint(x, z); return [q.x, 0, q.z]; }), 1, .55, .32, (toy, i) => {
       const c = chMat(cols[i % cols.length], .5), k = i % 3;
       if (k === 0) { B(toy, .14, .14, .14, c, 0, 0, 0); } // кубик
       else if (k === 1) Sph(toy, .09, c, 0, .09, 0, 1, 1, 1); // мячик
       else { B(toy, .24, .07, .12, c, 0, .03, 0); B(toy, .12, .06, .11, chMat('#bfe4ff', .2), -.02, .1, 0); for (const [x, z] of [[-.08, .06], [.08, .06], [-.08, -.06], [.08, -.06]]) Cyl(toy, .03, .03, .02, M.black, x, .03, z, 10).rotation.x = Math.PI / 2; } // машинка
       toy.rotation.y = rand(0, 6);
+    });
+  } else if (type === 'dust') {
+    C.box = [AX(4.3), AX(8.2), AZ(.3), AZ(4.4)]; dad.x = AX(4.8); dad.z = AZ(4.05); dad.yaw = Math.PI; mom.x = AX(1.0); mom.z = AZ(2.0); player.x = AX(6.6); player.z = AZ(3.5); player.yaw = -.5; player.pitch = -.3; player.h = 1.25;
+    const du = C.tool = new THREE.Group(); rod(du, 0, .25, 0, 0, -.3, 0, .012, chMat('#8a5a34', .6)); for (let k = 0; k < 7; k++) Sph(du, .05, chMat(['#ff7ab8', '#7ad0ff', '#ffd23a'][k % 3], .95), rand(-.035, .035), -.36 - k * .035, rand(-.03, .03), 1, 1.2, 1, { cast: false });
+    C.root.add(du); camera.add(C.root); C.swing = 0; C.pmat = chMat('#a9a39a', 1);
+    choreSpots(C, [[8.15, .46, 1.2], [8.15, .46, 2.4], [6.1, .43, 1.6], [5.47, .57, 2.6], [7.3, .01, 3.9], [6.6, .01, .5]].map(([x, y, z]) => [AX(x), y, AZ(z)]), 2, .5, .34, d => {
+      for (let i = 0; i < 5; i++) Sph(d, rand(.05, .09), chMat(pick(['#9a958c', '#b3ada3', '#8c8780']), 1), rand(-.12, .12), .01, rand(-.12, .12), 1.4, .35, 1.4);
+    });
+  } else if (type === 'trash') {
+    C.box = [AX(4.3), AX(8.2), AZ(.3), AZ(4.4)]; dad.x = AX(4.8); dad.z = AZ(4.05); dad.yaw = Math.PI; mom.x = AX(1.0); mom.z = AZ(2.0); player.x = AX(6.6); player.z = AZ(3.5); player.yaw = -.3; player.pitch = -.45; player.h = 1.25;
+    const cols = ['#e23b3b', '#2f6fd2', '#f2c12e', '#2fa84a', '#9b4fd8', '#ff8a2a', '#2fc6c6'];
+    choreSpots(C, [[4.9, 3.7], [6.0, 3.35], [7.3, 3.2], [6.9, .6], [5.5, .45], [7.55, 2.0], [6.75, 2.45]].map(([x, z]) => { const q = freePoint(AX(x), AZ(z)); return [q.x, 0, q.z]; }), 1, .55, .32, (t, i) => {
+      const k = i % 3; if (k === 0) Sph(t, .07, chMat('#f4f2ec', .95), 0, .06, 0, 1, .85, 1.1); // скомканная бумажка
+      else if (k === 1) { B(t, .13, .012, .06, chMat(cols[i % cols.length], .35), 0, 0, 0); B(t, .03, .014, .07, chMat('#ffffff', .4), -.06, 0, 0); B(t, .03, .014, .07, chMat('#ffffff', .4), .06, 0, 0); } // фантик
+      else { B(t, .08, .05, .2, chMat(cols[(i + 3) % cols.length], .9), 0, 0, 0); B(t, .08, .1, .06, chMat(cols[(i + 3) % cols.length], .9), 0, 0, -.08); } // носок
+      t.rotation.y = rand(0, 6);
     });
   }
   game.pun = null; game.state = 'playing'; $('hud').classList.remove('hidden'); updateObjectives(); lockAndPlay(); card('НАКАЗАНИЕ'); setTimeout(() => card(''), 1300);
@@ -3330,7 +3356,7 @@ function nextPlate() {
     const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshStandardMaterial({ color: pick(['#7a4a1e', '#a33a1c', '#c98a1e', '#5d6b22']), roughness: .8, transparent: true, side: THREE.DoubleSide })); m.position.set(Math.cos(a) * r, Math.sin(a) * r, .003 + i * .0004); g.add(m); C.dirt.push({ m, hp: 1 });
   }
   g.position.x = -.9; C.plateT = 0; C.out = false; C.root.add(g);
-  const left = punishProps.dishes.children; left.forEach((d, i) => d.visible = i >= left.length * C.n / C.total); // гора посуды тает
+  const left = C.dishes.children; left.forEach((d, i) => d.visible = i >= left.length * C.n / C.total); // гора посуды тает
 }
 function scrub(dx, dy) { // dx, dy — сдвиг пальца или мышки в пикселях
   const C = game.chore; if (!C || !C.wash || C.end) return; const k = 1.453 * -C.root.position.z / innerHeight * (isTouch ? 1.1 : 1); C.sx += dx * k; C.sy -= dy * k; const l = Math.hypot(C.sx, C.sy); if (l > .165) { C.sx *= .165 / l; C.sy *= .165 / l; }
@@ -3349,10 +3375,10 @@ function choreSpots(C, pts, hp, my, hr, build) { // жёлтые стрелки 
   });
 }
 function dig(pile) {
-  const C = game.chore; if (!C || C.end || C.swing > 0 || pile.hp <= 0) return; C.swing = C.type === 'toys' ? .3 : .55; pile.hp--;
-  if (C.type !== 'toys') {
-    if (C.load) C.load.visible = true; sNoise({ dur: .25, freq: C.type === 'car' ? 2200 : 900, gain: .22 }); const w = new THREE.Vector3(), o = pile.g.position;
-    for (let i = 0; i < 9; i++) { const m = Sph(scene, rand(.04, .09), snowMat, o.x + rand(-.2, .2), o.y + .3, o.z + rand(-.2, .2), 1, 1, 1, { cast: false, seg: 8, seg2: 6 }); w.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw)); C.parts.push({ m, vx: w.x * rand(1.6, 2.8) + rand(-.4, .4), vy: rand(2, 3.2), vz: w.z * rand(1.6, 2.8) + rand(-.4, .4), g: 7, life: 1, par: scene }); }
+  const C = game.chore; if (!C || C.end || C.swing > 0 || pile.hp <= 0) return; const pick1 = C.type === 'toys' || C.type === 'trash'; C.swing = pick1 ? .3 : .55; pile.hp--;
+  if (!pick1) {
+    if (C.load) C.load.visible = true; sNoise({ dur: .25, freq: C.type === 'car' ? 2200 : C.type === 'dust' ? 1600 : 900, gain: .22 }); const w = new THREE.Vector3(), o = pile.g.position;
+    for (let i = 0; i < 9; i++) { const m = Sph(scene, rand(.04, .09), C.pmat || snowMat, o.x + rand(-.2, .2), o.y + .3, o.z + rand(-.2, .2), 1, 1, 1, { cast: false, seg: 8, seg2: 6 }); w.set(Math.cos(player.yaw), 0, -Math.sin(player.yaw)); C.parts.push({ m, vx: w.x * rand(1.6, 2.8) + rand(-.4, .4), vy: rand(2, 3.2), vz: w.z * rand(1.6, 2.8) + rand(-.4, .4), g: 7, life: 1, par: scene }); }
   }
   pile.snow.scale.setScalar(Math.max(.01, pile.hp / C.hp * .85)); if (pile.hp === 0) { pile.g.visible = false; pile.g.userData.it.active = false; sfx.pick(); choreStep(); }
 }
@@ -3364,7 +3390,7 @@ function choreStep() {
 function choreTick(dt) {
   const C = game.chore; C.t += dt; C.sndT -= dt;
   if (C.wash) {
-    camera.position.set(19.02, 1.36, 2.75); camera.rotation.set(-.5, -Math.PI / 2, 0); C.root.position.z = innerWidth < innerHeight ? -.52 : -.4; $('prompt').innerHTML = promptWas = ''; currentIt = null; player.speed = 0; C.plateT = Math.min(1, C.plateT + dt * 2.6); const e = 1 - Math.pow(1 - C.plateT, 3);
+    camera.position.set(C.cam[0], C.cam[1], C.cam[2]); camera.rotation.set(-.5, C.cam[3], 0); C.root.position.z = innerWidth < innerHeight ? -.52 : -.4; $('prompt').innerHTML = promptWas = ''; currentIt = null; player.speed = 0; C.plateT = Math.min(1, C.plateT + dt * 2.6); const e = 1 - Math.pow(1 - C.plateT, 3);
     if (C.out) { C.outT += dt * 2.2; C.plate.position.x = C.outT * C.outT * .9; C.plate.rotation.z = -C.outT * .8; if (C.outT > 1 && !C.end) { C.root.remove(C.plate); nextPlate(); } } else C.plate.position.x = -.9 * (1 - e);
     C.sponge.position.set(C.sx, C.sy, .022); C.sponge.rotation.z = Math.sin(C.t * 3) * .05 - C.sx * 2;
   } else {
@@ -3379,8 +3405,8 @@ function choreTick(dt) {
 }
 
 function afterChore(C) { // наказание отработал — обратно в детскую, следующая попытка
-  punishProps.dishes.visible = false; frontDoor.rotation.y = frontDoorOpen * 1.55; setNight(nightOn); $('hud').classList.remove('hidden');
-  for (const q of parents) { q.task = null; q.dest = null; q.sinceCheck = 0; q.cycle = Math.max(q.cycle, 3); q.checked = true; } nextTry(C.p); // сразу проверять детскую не идут renderer.shadowMap.needsUpdate = true;
+  punishProps.dishes.visible = punishProps.aptDishes.visible = false; frontDoor.rotation.y = frontDoorOpen * 1.55; setNight(nightOn); $('hud').classList.remove('hidden');
+  for (const q of parents) { q.task = null; q.dest = null; q.sinceCheck = 0; q.cycle = Math.max(q.cycle, 3); q.checked = true; } if (game.map === 'apt') aptNextTry(C.p); else nextTry(C.p); // сразу проверять детскую не идут renderer.shadowMap.needsUpdate = true;
 }
 function showEnd(won) {
   if (document.pointerLockElement) { game.noPause = true; document.exitPointerLock(); }
@@ -4321,6 +4347,7 @@ function texPeelUnused() { // облезлая краска и трещины д
 function schoolCheap(on) { const P = poorSchool; if (!P || P.on === on) return; P.on = on; P.wm.map = on ? P.white : P.wmMap; P.wm.needsUpdate = true; P.modern.visible = on; SCHOOL_MATS.facade.map = SCHOOL_MATS.wing.map = on ? P.schoolTex : P.facMap; if (!on) SCHOOL_MATS.wing.map = P.wingMap; SCHOOL_MATS.facade.needsUpdate = SCHOOL_MATS.wing.needsUpdate = true; SCHOOL_MATS.sign.material.map = on ? P.signTex : P.signMap; SCHOOL_MATS.sign.material.needsUpdate = true; P.wains.material = on ? P.wainsW : P.wainsM; for (const [m, a, b] of P.tint) m.color.copy(on ? b : a); }
 function aptBuild() {
   const doors0 = roomDoors.length;
+  const aptPlant = (sc, x, z) => { place(makePlant(sc), AX(x), AZ(z), 0, { collide: false }); addCollider(AX(x - .22), AX(x + .22), AZ(z - .22), AZ(z + .22), 0, 1.1); };
   const paint = (a, b = a) => texMat(texWallpaper(a, b, 'paint'), .8);
   const wKit = paint('#efeee9'), wLiv = paint('#e7e5e0'), wPar = paint('#e6dfd4'), wKid = paint('#dbe7ee'), wCor = paint('#f5f4f0'), wStudy = paint('#e3e6e1');
   const wBath = texMat(texTiles('#d9d9d6', '#cfcfcb', 2, '#bdbdb8', 2), 1.2, { roughness: .2 });
@@ -4420,14 +4447,14 @@ function aptBuild() {
   const nb = (x, z, ry, num) => { const g = new THREE.Group(); B(g, .9, 2.05, .05, std(num === '37' ? '#8a5f42' : '#7a5640', .5), 0, 0, 0); B(g, .12, .03, .05, M.chrome, .32, 1.0, .04); Sph(g, .012, M.chrome, 0, 1.55, .03); const [c2, g2] = cnv(64, 32); g2.fillStyle = '#1a1a1c'; g2.fillRect(0, 0, 64, 32); g2.fillStyle = '#e0c080'; g2.font = 'bold 24px serif'; g2.textAlign = 'center'; g2.fillText(num, 32, 25); Plane(g, .1, .05, new THREE.MeshBasicMaterial({ map: TX(c2) }), 0, 1.7, .03); g.position.set(x, 0, z); g.rotation.y = ry; scene.add(g); };
   nb(AX(11.1) - .1, AZ(10.4), -Math.PI / 2, '37'); nb(AX(6.6), AZ(12) - .1, Math.PI, '35');
   B(scene, .6, .4, .02, texMat(texFabric('#3a3a3a'), .2), AX(7.45), 0, AZ(9.5), { rx: -Math.PI / 2, cast: false });
-  place(makePlant(1.4), AX(4.3), AZ(9.45), 0); place(makePlant(1.2), AX(10.7), AZ(11.6), 0);
+  aptPlant(1.4, 4.3, 9.45); aptPlant(1.2, 10.7, 11.6);
   // холл 1 этажа
   aw('h', 23.9, 3.82, 11.18, WP.outside, aPod, [{ a: 7.0, b: 8.0, bottom: 0, top: 2.1, type: 'door' }]);
   { const mb = new THREE.Group(), bm = std('#9aa0a6', .4); for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) { B(mb, .3, .26, .2, bm, -.6 + j * .31, i * .27, 0); B(mb, .12, .012, .01, blackM, -.6 + j * .31, i * .27 + .2, .105, { cast: false }); } place(mb, AX(10.9), AZ(27), R_E, { y: .9 }); }
   for (let i = 0; i < 8; i++) B(scene, 1.3, .17 * (i + 1), .4, stoneG, AX(4.65), 0, AZ(26.2 + i * .4)); addCollider(AX(3.95), AX(5.35), AZ(26), AZ(29.4), 0, H, 'wall');
   B(scene, .02, .9, 3.4, M.glass, AX(5.36), .9, AZ(27.7), { cast: false }); rod(scene, AX(5.36), 1.0, AZ(26), AX(5.36), 2.36, AZ(29.4), .02, blackM);
   { const [c, g] = cnv(512, 128); g.fillStyle = '#1a1a1c'; g.fillRect(0, 0, 512, 128); g.fillStyle = '#e0c080'; g.font = 'bold 50px Georgia, serif'; g.textAlign = 'center'; g.fillText('НОВЫЕ ГОРИЗОНТЫ', 256, 80); Plane(scene, 2.2, .55, new THREE.MeshStandardMaterial({ map: TX(c), roughness: .4 }), AX(11.05), 1.95, AZ(26.6), -Math.PI / 2); }
-  place(makeSofa(1.8, .85, texMat(texFabric('#c8bfb0'), .3), texMat(texFabric('#a89f90'), .3), [std('#3a4a5a', .9)]), AX(10.75), AZ(26.2), R_E); place(makePlant(1.5), AX(10.7), AZ(24.4), 0); place(makePlant(1.3), AX(6.3), AZ(31.6), 0);
+  place(makeSofa(1.8, .85, texMat(texFabric('#c8bfb0'), .3), texMat(texFabric('#a89f90'), .3), [std('#3a4a5a', .9)]), AX(10.75), AZ(26.2), R_E); aptPlant(1.5, 10.7, 24.4); aptPlant(1.3, 6.3, 31.6);
   aptExit = new THREE.Group(); aptExit.position.set(AX(8.0), 0, AZ(23.9) - .09); scene.add(aptExit);
   B(aptExit, .98, 2.06, .02, M.glass, -.5, .01, 0, { cast: false }); for (const [w, h, x, y] of [[.98, .06, -.5, 2.01], [.98, .06, -.5, .01], [.06, 2.06, -.04, .01], [.06, 2.06, -.96, .01]]) B(aptExit, w, h, .06, blackM, x, y, 0); B(aptExit, .03, 1.2, .05, M.chrome, -.85, .5, .06); B(aptExit, .03, 1.2, .05, M.chrome, -.85, .5, -.06);
   B(scene, .12, .18, .05, std('#222', .4), AX(8.25), 1.25, AZ(23.9) + .1);
@@ -4467,7 +4494,7 @@ function aptBuild() {
     const ch = () => { const c = new THREE.Group(); B(c, .42, .05, .42, black, 0, .44, 0); B(c, .42, .45, .04, black, 0, .47, -.19); for (const [a, b] of [[-.18, -.18], [.18, -.18], [-.18, .18], [.18, .18]]) B(c, .025, .44, .025, black, a, 0, b); return c; };
     for (const x of [1.5, 2.1, 2.7]) { place(ch(), AX(x), AZ(1.82), Math.PI); place(ch(), AX(x), AZ(3.38), 0); }
     for (const x of [1.6, 2.6]) { rod(scene, AX(x), H, AZ(2.6), AX(x), 1.7, AZ(2.6), .006, M.black, 4); const sh = Cyl(scene, .05, .16, .2, black, AX(x), 1.5, AZ(2.6), 18, { open: true, cast: false }); sh.material.side = THREE.DoubleSide; Sph(scene, .045, M.emissiveWarm, AX(x), 1.55, AZ(2.6), 1, 1, 1, { cast: false }); } }
-  rugAt(2.1, 2.6, 2.6, 2.1, '#8a8c90', '#a8aaae', '#6e7074'); place(makePlant(1.1), AX(3.65), AZ(.45), 0);
+  rugAt(2.1, 2.6, 2.6, 2.1, '#8a8c90', '#a8aaae', '#6e7074'); aptPlant(1.1, 3.65, .45);
   spots([[1.2, 1], [1.2, 3.8], [3.4, 1], [3.4, 3.8]]);
   // ---- гостиная: угловой диван, большой телевизор с фиолетовой подсветкой ----
   place(makeSofa(2.4, .95, grey, greyD, [M.fabricBlue, std('#d8d0c0', .9)]), AX(4.58), AZ(1.8), R_W);
@@ -4477,7 +4504,7 @@ function aptBuild() {
   B(scene, .05, .92, 1.62, M.black, AX(8.3), .9, AZ(1.8)); Plane(scene, 1.56, .86, new THREE.MeshBasicMaterial({ map: tvTex }), AX(8.27), 1.36, AZ(1.8), -Math.PI / 2);
   const purple = led(0x8a4dff); B(scene, .02, .03, 1.7, purple, AX(8.32), .86, AZ(1.8), { cast: false }); B(scene, .02, 2.7, .05, purple, AX(8.32), 0, AZ(3.0), { cast: false }); B(scene, .02, 2.7, .05, purple, AX(8.32), 0, AZ(.6), { cast: false });
   place(makeArmchair(std('#e8e4dc', .9), std('#f2efe8', .9)), AX(7.65), AZ(.75), -Math.PI * .75);
-  place(makePlant(1.2), AX(4.35), AZ(.4), 0); place(makePlant(1.0), AX(8.05), AZ(4.25), 0);
+  aptPlant(1.2, 4.35, .4); aptPlant(1.0, 8.05, 4.25);
   rugAt(6.2, 1.8, 2.6, 2.0, '#6e7074', '#8a8c90', '#55575c'); spots([[5, 1], [7, 1], [5, 3.6], [7, 3.6]]);
   HIDES.aptCurtain = { map: 'apt', name: 'штора', stand: { x: AX(5.46), z: AZ(.9) }, cam: { x: AX(5.46), y: 1.3, z: AZ(.14) }, yaw: Math.PI, overlay: 'curtain', meshes: [hideRef.curtain], obj: hideRef.curtain };
   addInteract(hideRef.curtain, { label: () => '<b>E</b> — спрятаться за шторой', act: () => hideIn(HIDES.aptCurtain) });
@@ -4489,7 +4516,7 @@ function aptBuild() {
   { const g = new THREE.Group(); B(g, 1.2, .8, .45, white, 0, 0, 0); for (let i = 0; i < 3; i++) B(g, 1.16, .005, .01, std('#bbb', .3), 0, .27 + i * .26, .226, { cast: false }); place(g, AX(10.6), AZ(4.33), R_S); }
   { const wr = makeWardrobe(1.6, 2.3, .6, white); place(wr.g, AX(8.8), AZ(1.8), R_W);
     HIDES.aptParWr = { map: 'apt', name: 'шкаф родителей', stand: { x: AX(9.65), z: AZ(1.8) }, cam: { x: AX(8.75), y: 1.4, z: AZ(1.8) }, yaw: -Math.PI / 2, overlay: 'wardrobe', meshes: [], doors: wr.doors, obj: wr.g }; addWardrobe(HIDES.aptParWr); }
-  rugAt(11.0, 2.3, 2.6, 3.0, '#8a8c90', '#a8aaae', '#6e7074'); place(makePlant(1.0), AX(12.25), AZ(4.25), 0); spots([[9.6, 1], [9.6, 3.6], [11, 1], [11, 3.6]]);
+  rugAt(11.0, 2.3, 2.6, 3.0, '#8a8c90', '#a8aaae', '#6e7074'); aptPlant(1.0, 12.25, 4.25); spots([[9.6, 1], [9.6, 3.6], [11, 1], [11, 3.6]]);
   // ---- коридор как в новом ЖК: рейки из ореха, линейный свет, картина с подсветкой, бра ----
   lineLed(AX(3.3), AZ(5.4), AX(9.1), AZ(5.4)); lineLed(AX(7.45), AZ(6.5), AX(7.45), AZ(8.7));
   B(scene, 6.4, .1, .12, blackM, AX(6.2), 0, AZ(6.14), { cast: false }); B(scene, 6.4, .1, .12, blackM, AX(6.2), 0, AZ(4.66), { cast: false }); // чёрный теневой плинтус
@@ -4508,7 +4535,7 @@ function aptBuild() {
   place(makeBookshelf(1.2, 1.9, .32, oakM), AX(1.2), AZ(4.85), R_N);
   { const wr = makeWardrobe(1.5, 2.2, .6, oakM); place(wr.g, AX(2.6), AZ(7.8), R_E);
     HIDES.aptStudyWr = { map: 'apt', name: 'шкаф в кабинете', stand: { x: AX(1.8), z: AZ(7.8) }, cam: { x: AX(2.7), y: 1.4, z: AZ(7.8) }, yaw: Math.PI / 2, overlay: 'wardrobe', meshes: [], doors: wr.doors, obj: wr.g }; addWardrobe(HIDES.aptStudyWr); }
-  rugAt(1.4, 6.6, 1.8, 1.4, '#8a8c90', '#a8aaae', '#6e7074'); place(makePlant(1.0), AX(.4), AZ(5.0), 0); spots([[1.5, 5.6], [1.5, 7.8]]);
+  rugAt(1.4, 6.6, 1.8, 1.4, '#8a8c90', '#a8aaae', '#6e7074'); aptPlant(1.0, .4, 5.0); spots([[1.5, 5.6], [1.5, 7.8]]);
   // ---- ванная и туалет ----
   { const g = new THREE.Group(); B(g, .75, .56, 1.7, white, 0, 0, 0); B(g, .6, .03, 1.56, std('#dfe9ee', .1), 0, .54, 0, { cast: false }); rod(g, -.3, .56, .7, -.3, .8, .7, .015, M.chrome); place(g, AX(3.46), AZ(7.95), 0); }
   { const cm = new THREE.MeshStandardMaterial({ map: TX(texCurtain('#e8eef0', '#cfd8dc'), 2), side: THREE.DoubleSide, roughness: .6, transparent: true, opacity: .93 });
@@ -4548,8 +4575,8 @@ function aptBuild() {
   { const seen = new Set(); scene.traverse(o => { const m = o.material; if (!m || !m.color || seen.has(m)) return; seen.add(m); if (m.color.getHexString() === '3a6ab0') poorSchool.tint.push([m, m.color.clone(), new THREE.Color('#8d9096')]); });
     poorSchool.tint.push([M.woodLight, M.woodLight.color.clone(), new THREE.Color('#e6e2da').multiply(M.woodLight.color)], [M.woodMid, M.woodMid.color.clone(), new THREE.Color('#d8d2c4')]); }
   // ---- навигация ----
-  const N = { aCw: [3.6, 5.4], aC1: [4.75, 5.4], aC2: [5.9, 5.4], aC3: [7.2, 5.4], aC4: [8.9, 5.4], aKd: [3.5, 4.05], aK1: [1.0, 4.05], aKw: [1.0, 2.0], aK0: [1.05, .95], aLd: [4.75, 4.05], aL1: [5.5, 3.9], aL2: [6.9, 3.6], aL3: [6.9, .9], aLS: [5.4, 1.1], aPd: [8.9, 3.95], aP1: [9.75, 3.75], aP2: [9.75, 1.0], aKdK: [10.0, 5.2], aKK: [10.6, 6.6], aB0: [4.6, 6.95], aT0: [5.9, 7.0], aE0: [7.45, 7.0], aE1: [7.45, 8.35], aS0: [2.4, 5.2], aS1: [1.6, 6.6], aLnd: [7.45, 9.7], aLift: [LX, 11.2] };
-  const E = [['aCw', 'aC1'], ['aC1', 'aC2'], ['aC2', 'aC3'], ['aC3', 'aC4'], ['aCw', 'aKd'], ['aKd', 'aK1'], ['aK1', 'aKw'], ['aKw', 'aK0'], ['aC1', 'aLd'], ['aLd', 'aL1'], ['aL1', 'aL2'], ['aL2', 'aL3'], ['aL3', 'aLS'], ['aC4', 'aPd'], ['aPd', 'aP1'], ['aP1', 'aP2'], ['aC4', 'aKdK'], ['aKdK', 'aKK'], ['aC1', 'aB0'], ['aC2', 'aT0'], ['aC3', 'aE0'], ['aE0', 'aE1'], ['aE1', 'aLnd'], ['aLnd', 'aLift'], ['aCw', 'aS0'], ['aS0', 'aS1']];
+  const N = { aCw: [3.6, 5.4], aC1: [4.75, 5.4], aC2: [5.9, 5.4], aC3: [7.2, 5.4], aC4: [8.9, 5.4], aKd: [3.5, 4.05], aK1: [1.0, 4.05], aKw: [1.0, 2.0], aK0: [1.05, .95], aLd: [4.75, 4.05], aL1: [5.5, 3.9], aL2: [6.9, 3.6], aL3: [6.75, 1.05], aL4: [6.4, .72], aLS: [5.4, 1.1], aPd: [8.9, 3.95], aP1: [9.75, 3.75], aP2: [9.75, 1.0], aKdK: [10.0, 5.2], aKK: [10.6, 6.6], aB0: [4.6, 6.95], aT0: [5.9, 7.0], aE0: [7.45, 7.0], aE1: [7.45, 8.35], aS0: [2.4, 5.2], aS1: [1.6, 6.6], aLnd: [7.45, 9.7], aLift: [LX, 11.2] };
+  const E = [['aCw', 'aC1'], ['aC1', 'aC2'], ['aC2', 'aC3'], ['aC3', 'aC4'], ['aCw', 'aKd'], ['aKd', 'aK1'], ['aK1', 'aKw'], ['aKw', 'aK0'], ['aC1', 'aLd'], ['aLd', 'aL1'], ['aL1', 'aL2'], ['aL2', 'aL3'], ['aL3', 'aL4'], ['aL4', 'aLS'], ['aC4', 'aPd'], ['aPd', 'aP1'], ['aP1', 'aP2'], ['aC4', 'aKdK'], ['aKdK', 'aKK'], ['aC1', 'aB0'], ['aC2', 'aT0'], ['aC3', 'aE0'], ['aE0', 'aE1'], ['aE1', 'aLnd'], ['aLnd', 'aLift'], ['aCw', 'aS0'], ['aS0', 'aS1']];
   for (const [id, [x, z]] of Object.entries(N)) { const n = { id, x: AX(x), z: AZ(z), nb: [] }; nodeList.push(n); nodeById[id] = n; }
   for (const [a, b] of E) { const A = nodeById[a], Bn = nodeById[b], d = Math.hypot(A.x - Bn.x, A.z - Bn.z); A.nb.push([Bn, d]); Bn.nb.push([A, d]); }
 }
@@ -4580,9 +4607,9 @@ function aptWin() {
 function aptNextTry(p) { // поймали в квартире: обратно в детскую, вещи остаются
   const f = $('flash'); f.style.transition = 'none'; f.style.opacity = 1; setTimeout(() => { f.style.transition = ''; f.style.opacity = 0; }, 350);
   game.state = 'playing'; game.caughtBy = null; game.alarm = 0; game.hidden = null; $('hideOverlay').className = ''; $('danger').style.opacity = 0;
-  Object.assign(player, { level: 0, fy: 0, vy: 0, vx: 0, vz: 0, h: 1.25, x: AX(10.6), z: AZ(6.3), yaw: Math.PI / 2, pitch: 0 }); TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
+  Object.assign(player, { level: 0, fy: 0, vy: 0, vx: 0, vz: 0, h: 1.25, x: AX(10.6), z: AZ(6.3), yaw: -Math.PI / 2, pitch: 0 }); TC.run = false; TC.reset(); for (const k in keysDown) keysDown[k] = false;
   Object.assign(p, { x: AX(8.6), z: AZ(5.4), yaw: Math.PI / 2, sit: 0, sitTarget: 0, seat: null });
-  for (const q of parents) { Object.assign(q, { susp: 0, canSee: false, sinceSeen: 99, hideSeen: false }); if (q !== p) q.nextTask(); }
+  for (const q of parents) { Object.assign(q, { susp: 0, canSee: false, sinceSeen: 99, hideSeen: false, state: 'task', sit: 0, sitTarget: 0, seat: null }); q.nextTask(); }
   game.liftBox = null; if (LIFT.st !== 'closed') { LIFT.st = 'closed'; LIFT.d9.want = 0; }
   aptDoor.userData.open = false; aptDoor.userData.col.active = true; updateObjectives();
   p.say('А ну марш в свою комнату! И чтоб носа не высовывал!', 1);
@@ -4591,7 +4618,7 @@ function aptNextTry(p) { // поймали в квартире: обратно �
 function startApt() { game.map = 'apt'; startCutscene(); }
 function aptSetup() { // после ролика: расставляем всех в квартире
   game.sit = null; game.book = false; game.decoy = false; schoolCheap(false);
-  Object.assign(player, { x: AX(10.6), z: AZ(6.3), yaw: Math.PI / 2, pitch: 0, h: 1.25, level: 0 });
+  Object.assign(player, { x: AX(10.6), z: AZ(6.3), yaw: -Math.PI / 2, pitch: 0, h: 1.25, level: 0 });
   camera.position.set(player.x, 1.25, player.z); camera.rotation.set(0, player.yaw, 0);
   backpack.position.set(AX(10.4), 0, AZ(7.7)); sneakers.position.set(AX(6.8), 0, AZ(7.45)); sneakers.rotation.y = Math.PI / 2;
   const ks = pick(APT_KEYS); keys.position.set(ks.x, ks.y, ks.z); keySpot.where = ks.where;
